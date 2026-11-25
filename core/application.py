@@ -55,6 +55,7 @@ class Application:
                 self.states.update(dt)
                 self.draw()
 
+
         except KeyboardInterrupt:
             logger.info("Application interrupted by user.")
 

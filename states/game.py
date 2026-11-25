@@ -22,20 +22,56 @@ class GameState(ApplicationState):
 
 
     def handle_event(self, event: Event) -> None:
-        if event.type == pg.KEYDOWN:
-            match event.key:
-                case pg.K_ESCAPE:
-                    self.pause_game()
+        try:
+            
+            if event.type == pg.KEYDOWN:
+                if event.unicode in "23456789":
+                    self.dice.roll(int(event.unicode))
+                    return
                 
-                case pg.K_BACKSPACE:
-                    self.app.quit()
+                match event.unicode:
+                    case "0":
+                        self.dice.roll(10)
 
-        if event.type == pg.MOUSEBUTTONDOWN:
-            mpos = event.pos
-            for sprite in self.clickable_sprites:
-                if sprite.rect.collidepoint(mpos):
-                    return sprite.on_click()
+                    case "1":
+                        self.dice.roll(11)
 
+                    case "@":
+                        self.dice.roll(12)
+                
+                    case "$":
+                        self.dice.roll(4, True)
+                    
+                    case "^":
+                        self.dice.roll(6, True)
+                    
+                    case "*":
+                        self.dice.roll(8, True)
+                    
+                    case ")":            
+                        self.dice.roll(10, True)
+                
+                
+                match event.key:
+                    case pg.K_ESCAPE:
+                        self.pause_game()
+                    
+                    case pg.K_BACKSPACE:
+                        self.app.quit()
+
+                    case _:
+                        print(event)
+
+            if event.type == pg.MOUSEBUTTONDOWN:
+                mpos = event.pos
+                for sprite in self.clickable_sprites:
+                    if sprite.rect.collidepoint(mpos):
+                        return sprite.on_click()
+                print(event)
+
+
+        except RuntimeError as e:
+            print(e)
 
     def update(self, dt: float) -> None:
         self.dice.update(dt)

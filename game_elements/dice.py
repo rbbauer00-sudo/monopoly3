@@ -146,7 +146,8 @@ class Dice(SpriteGroup):
         
         if self.status is not DiceStatus.READY:
             raise RuntimeError(
-                f"Dice.roll() called when dice are {self.status.value}."
+                "Dice.roll() called when dice are "
+                f"{self.status.value}."
             )
         
         if (
@@ -157,6 +158,19 @@ class Dice(SpriteGroup):
                 f"Invalid forced roll value: {force_val}"
             )
 
+        d1 = (
+            randint(1,6) if force_val is None
+            else(
+                force_val // 2 if force_double
+                else min(6, force_val - 1))
+        )
+
+        d2 = (
+            randint(1,6) if force_val is None
+            else force_val - d1
+        )
+
+        """
         if force_val is None:
             d1 = randint(1,6)
             d2 = randint(1,6)
@@ -178,7 +192,7 @@ class Dice(SpriteGroup):
                 10: (6,4),
                 11: (6,5),
                 12: (6,6),
-            }[force_val]
+            }[force_val]"""
 
         self.die1.roll(d1)
         self.die2.roll(d2)
