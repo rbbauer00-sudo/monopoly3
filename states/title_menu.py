@@ -28,7 +28,6 @@ class TitleMenu(ApplicationState):
 
     def start_game(self) -> None:
         from states.game import GameState
-
         self.app.states.replace(GameState(self.app))
 
     def handle_event(self, event: Event) -> None:

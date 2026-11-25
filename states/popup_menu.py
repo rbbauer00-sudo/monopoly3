@@ -28,7 +28,6 @@ class PopUpMenu(ApplicationState):
 
     def return_to_title(self) -> None:
         from states.title_menu import TitleMenu
-
         self.app.states.reset(TitleMenu(self.app))
 
     def handle_event(self, event: Event) -> None:
