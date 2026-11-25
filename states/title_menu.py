@@ -7,6 +7,7 @@ if TYPE_CHECKING:
 
 from core.state import ApplicationState
 
+
 class TitleMenu(ApplicationState):
     def __init__(self, app: Application) -> None:
         super().__init__(app)
@@ -26,9 +27,11 @@ class TitleMenu(ApplicationState):
             "ESC - Quit", True, 'white'
         )
 
+
     def start_game(self) -> None:
         from states.game import GameState
         self.app.states.replace(GameState(self.app))
+
 
     def handle_event(self, event: Event) -> None:
         if event.type == pg.KEYDOWN:
@@ -39,8 +42,10 @@ class TitleMenu(ApplicationState):
                 case pg.K_ESCAPE:
                     self.app.quit()
 
+
     def update(self, dt: float) -> None:
         pass
+
 
     def draw(self, surface: Surface) -> None:
         surface.fill("#203040")
