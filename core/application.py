@@ -1,5 +1,5 @@
 from utils import *
-from core.state_machine import StateMachine
+from .state_machine import StateMachine
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +15,7 @@ class Application:
         pg.display.set_caption(title)
 
         self.screen = pg.display.set_mode(size)
-        self.clock = pg.time.Clock()
+        self.clock = Clock()
 
         self.running: bool
         self.fps = fps

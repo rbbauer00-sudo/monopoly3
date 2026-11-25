@@ -1,5 +1,5 @@
 from utils import *
-from core.application import Application
+from core import Application
 import states
 
 STARTING_STATE = states.GameState

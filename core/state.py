@@ -1,7 +1,7 @@
-from __future__ import annotations
 from utils import *
 if TYPE_CHECKING:
-    from core.application import Application
+    from .application import Application
+
 
 class ApplicationState(ABC):
     transparent: bool = False
@@ -22,7 +22,7 @@ class ApplicationState(ABC):
         pass
 
     @abstractmethod
-    def handle_event(self, event: pg.event.Event) -> None:
+    def handle_event(self, event: Event) -> None:
         pass
 
     @abstractmethod
@@ -30,5 +30,5 @@ class ApplicationState(ABC):
         pass
 
     @abstractmethod
-    def draw(self, surface: pg.Surface) -> None:
+    def draw(self, surface: Surface) -> None:
         pass

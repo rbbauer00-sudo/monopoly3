@@ -1,12 +1,6 @@
-from __future__ import annotations
-
-from pygame import Event, Surface
-from core.application import Application
 from utils import *
-if TYPE_CHECKING:
-    from core.application import Application
+from core import Application, ApplicationState
 
-from core.state import ApplicationState
 
 class SplashScreen(ApplicationState):
     def __init__(self, app: Application) -> None:
@@ -14,7 +8,7 @@ class SplashScreen(ApplicationState):
 
         self.elapsed = 0.0
 
-        self.font = pg.font.Font(None, 80)
+        self.font = Font(None, 80)
         self.title_img = self.font.render(
             TITLE, True, 'white'
         )

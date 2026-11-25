@@ -1,8 +1,6 @@
-from typing import Any
-
 from utils import *
 
-from core.state import ApplicationState
+from .state import ApplicationState
 
 class StateMachine:
     def __init__(self) -> None:
@@ -57,7 +55,7 @@ class StateMachine:
         self.push(state)
 
 
-    def handle_event(self, event: pg.event.Event) -> None:
+    def handle_event(self, event: Event) -> None:
         if self.current is not None:
             self.current.handle_event(event)
 
@@ -65,7 +63,7 @@ class StateMachine:
         if self.current is not None:
             self.current.update(dt)
 
-    def draw(self, surface: pg.Surface) -> None:
+    def draw(self, surface: Surface) -> None:
         if self.empty:
             return
 
@@ -79,5 +77,4 @@ class StateMachine:
 
         for state in self._stack[start_index:]:
             state.draw(surface)
-            
-                    
+

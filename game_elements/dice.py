@@ -1,12 +1,12 @@
 from utils import *
 
-class Die(pg.sprite.Sprite):
+class Die(Sprite):
     def __init__(
             self, 
             size: int,
             pos: Point,
             dice_grp: Dice,
-            click_grp: pg.sprite.AbstractGroup,
+            click_grp: AbstractGroup,
     ) -> None:
         super().__init__(click_grp)
 
@@ -77,12 +77,12 @@ class Die(pg.sprite.Sprite):
                     self.frame_timer = 0.0
     
     
-    def _render_images(self, size: int) -> dict[int, pg.Surface]:
+    def _render_images(self, size: int) -> dict[int, Surface]:
         #TODO: Dice animation
         images = {}
-        font = pg.font.SysFont(None, 28, bold=True)
+        font = SysFont(None, 28, bold=True)
         for i in range(1,7):
-            image = pg.surface.Surface(size=(size, size))
+            image = Surface(size=(size, size))
             rect = image.get_frect()
             image.fill('red')
             text = font.render(str(i), True, 'white')
@@ -93,12 +93,12 @@ class Die(pg.sprite.Sprite):
 
 
                 
-class Dice(pg.sprite.Group):
+class Dice(SpriteGroup):
     def __init__(
         self, 
         size: int,
         pos: Point,
-        click_grp: pg.sprite.AbstractGroup,
+        click_grp: AbstractGroup,
     ) -> None:
 
         offset = Vector(size * 0.6, 0)
@@ -118,14 +118,17 @@ class Dice(pg.sprite.Group):
         )
 
         super().__init__(self.die1, self.die2)
+
  
     @property
     def value(self) -> int:
         return self.die1.value + self.die2.value
 
+
     @property
     def is_doubles(self) -> bool:
         return self.die1.value == self.die2.value
+
 
     @property
     def status(self) -> DiceStatus:
@@ -139,7 +142,7 @@ class Dice(pg.sprite.Group):
         self, 
         force_val: int | None = None,
         force_double: bool = False,
-    ) -> tuple[int, int]:
+    ) -> DiceResult:
         
         if self.status is not DiceStatus.READY:
             raise RuntimeError(

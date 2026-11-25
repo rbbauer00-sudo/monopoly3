@@ -1,11 +1,6 @@
-from __future__ import annotations
-
-from pygame import Event
 from utils import *
-if TYPE_CHECKING:
-    from core.application import Application
+from core import Application, ApplicationState
 
-from core.state import ApplicationState
 
 class PopUpMenu(ApplicationState):
     transparent = True
@@ -13,10 +8,10 @@ class PopUpMenu(ApplicationState):
     def __init__(self, app: Application) -> None:
         super().__init__(app)
 
-        self.font = pg.font.Font(None, 36)
-        self.title_font = pg.font.Font(None, 64)
+        self.font = Font(None, 36)
+        self.title_font = Font(None, 64)
 
-        self.overlay = pg.Surface(
+        self.overlay = Surface(
             self.app.screen.get_size(),
             pg.SRCALPHA,
         )
@@ -30,7 +25,8 @@ class PopUpMenu(ApplicationState):
         from states.title_menu import TitleMenu
         self.app.states.reset(TitleMenu(self.app))
 
-    def handle_event(self, event: Event) -> None:
+
+    def handle_event(self, event: pg.Event) -> None:
         if event.type == pg.KEYDOWN:
             match event.key:
                 case pg.K_ESCAPE | pg.K_RETURN:
@@ -42,10 +38,12 @@ class PopUpMenu(ApplicationState):
                 case pg.K_q:
                     self.app.quit()
 
+
     def update(self, dt: float) -> None:
         pass
 
-    def draw(self, surface: pg.Surface) -> None:
+
+    def draw(self, surface: Surface) -> None:
         surface.blit(self.overlay, (0, 0))
 
         panel = pg.Rect(0, 0, 400, 300)

@@ -1,19 +1,13 @@
-from __future__ import annotations
-
-from pygame import Event, Surface
 from utils import *
-if TYPE_CHECKING:
-    from core.application import Application
-
-from core.state import ApplicationState
+from core import Application, ApplicationState
 
 
 class TitleMenu(ApplicationState):
     def __init__(self, app: Application) -> None:
         super().__init__(app)
 
-        self.title_font = pg.font.Font(None, 80)
-        self.menu_font = pg.font.Font(None, 36)
+        self.title_font = Font(None, 80)
+        self.menu_font = Font(None, 36)
 
         self.title_surf = self.title_font.render(
             TITLE, True, 'white'
