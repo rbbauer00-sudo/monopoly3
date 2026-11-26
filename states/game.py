@@ -25,33 +25,14 @@ class GameState(ApplicationState):
         try:
             
             if event.type == pg.KEYDOWN:
-                if event.unicode in "23456789":
-                    self.dice.roll(int(event.unicode))
-                    return
-                
-                match event.unicode:
-                    case "0":
-                        self.dice.roll(10)
+                if event.key in range(48,58):
+                    doubles = event.mod & pg.KMOD_SHIFT
+                    val = (event.key - 50) % 10 + 2
+                    if val == 2 and doubles:
+                        val = 12
+                    self.dice.roll(val, doubles)
 
-                    case "1":
-                        self.dice.roll(11)
 
-                    case "@":
-                        self.dice.roll(12)
-                
-                    case "$":
-                        self.dice.roll(4, True)
-                    
-                    case "^":
-                        self.dice.roll(6, True)
-                    
-                    case "*":
-                        self.dice.roll(8, True)
-                    
-                    case ")":            
-                        self.dice.roll(10, True)
-                
-                
                 match event.key:
                     case pg.K_ESCAPE:
                         self.pause_game()
