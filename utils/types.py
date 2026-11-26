@@ -1,1 +1,0 @@
-DiceResult = tuple[int, int]

@@ -2,10 +2,10 @@ from __future__ import annotations
 import pygame as pg
 import logging
 
-from pygame import Event
+from pygame import Event, Rect, FRect
 from pygame.math import Vector2 as Vector
 from pygame.typing import Point, ColorLike, RectLike
-from random import randint, uniform, choice
+from random import randint, uniform, choice, shuffle
 from typing import TYPE_CHECKING, Any
 from collections.abc import Callable
 from abc import ABC, abstractmethod
@@ -20,3 +20,5 @@ from .enums import *
 from .helpers import *
 from .types import *
 from .settings import *
+from .property_data import *
+from .fonts import *
