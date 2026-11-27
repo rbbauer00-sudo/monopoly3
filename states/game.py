@@ -1,6 +1,6 @@
 from utils import *
 from core import Application, ApplicationState
-from game_elements import Dice
+from game_elements import Dice, Board
 
 
 class GameState(ApplicationState):
@@ -10,12 +10,13 @@ class GameState(ApplicationState):
         self.clickable_sprites = SpriteGroup()
         self.players = SpriteGroup()
 
+        self.board = Board(game=self)
 
         self.dice = Dice(
             size=40,
             pos=(
-                SCREENSIZE[0]//2, 
-                SCREENSIZE[1] // 2,
+                SCREENSIZE[0] * 0.75, 
+                SCREENSIZE[1] * 0.75,
             ),
             click_grp=self.clickable_sprites,
         )
@@ -67,6 +68,7 @@ class GameState(ApplicationState):
 
     def draw(self, surface: Surface) -> None:
         surface.fill(BG_COLOR_SCREEN)
+        self.board.draw(surface)
         self.players.draw(surface)
         self.dice.draw(surface)
 
