@@ -29,3 +29,12 @@ class ColorGroup(Enum):
     DARK_BLUE = "Dark Blue"
     RAILROAD = "Railroad"
     UTILITY = "Utility"
+
+
+class PlayerStatus(Enum):
+    READY = "waiting for player input"
+    WAITING_ON_DICE_FOR_TURN = "waiting on dice for turn"
+    MOVING = "moving"
+    RESOLVING_ACTION = "resolving landing action"
+    ACTION_COMPLETE = "comleting landing action"
+    IN_JEOPARDY = "at risk of bankruptcy"

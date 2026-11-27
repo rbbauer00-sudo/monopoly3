@@ -1,6 +1,6 @@
 from utils import *
 from core import Application, ApplicationState
-from game_elements import Board, Dice, Player
+from game_elements import Dice
 
 
 class GameState(ApplicationState):
@@ -10,9 +10,6 @@ class GameState(ApplicationState):
         self.clickable_sprites = SpriteGroup()
         self.players = SpriteGroup()
 
-        self.board = Board(
-            game=self,
-        )
 
         self.dice = Dice(
             size=40,
@@ -22,8 +19,6 @@ class GameState(ApplicationState):
             ),
             click_grp=self.clickable_sprites,
         )
-
-
 
 
     def pause_game(self) -> None:
@@ -44,16 +39,16 @@ class GameState(ApplicationState):
                         val = 12
                     self.dice.roll(val, doubles)
 
+                else:
+                    match event.key:
+                        case pg.K_ESCAPE:
+                            self.pause_game()
+                        
+                        case pg.K_BACKSPACE:
+                            self.app.quit()
 
-                match event.key:
-                    case pg.K_ESCAPE:
-                        self.pause_game()
-                    
-                    case pg.K_BACKSPACE:
-                        self.app.quit()
-
-                    case _:
-                        print(event)
+                        case _:
+                            print(event)
 
             if event.type == pg.MOUSEBUTTONDOWN:
                 mpos = event.pos
@@ -72,6 +67,6 @@ class GameState(ApplicationState):
 
     def draw(self, surface: Surface) -> None:
         surface.fill(BG_COLOR_SCREEN)
-        self.board.draw(surface)
+        self.players.draw(surface)
         self.dice.draw(surface)
 
