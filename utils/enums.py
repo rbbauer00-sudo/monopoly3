@@ -1,22 +1,6 @@
 from enum import Enum
 
 
-class DiceStatus(Enum):
-    READY = "ready for input"
-    ROLLING = "rolling"
-
-
-class PropertyType(Enum):
-    
-    STREET = "Street"
-    RAILROAD = "Railroad"
-    UTILITY = "Utility"
-    CARD = "Card"
-    TAX = "Tax"
-    JAIL = "Jail"
-    FREE_SPACE = "Free Space"
-
-
 class ColorGroup(Enum):
 
     DARK_PURPLE = "Dark Purple"
@@ -31,10 +15,30 @@ class ColorGroup(Enum):
     UTILITY = "Utility"
 
 
-class PlayerStatus(Enum):
+class DiceStatus(Enum):
+    READY = "ready for input"
+    ROLLING = "rolling"
+    #REBOUNDING
+    #LAUNCHED
+    #SLOWING
+    #STOPPED
+    #HOLDING
+
+
+class PlayerState(Enum):
     READY = "waiting for player input"
-    WAITING_ON_DICE_FOR_TURN = "waiting on dice for turn"
+    WAITING_ON_DICE = "waiting on dice"
     MOVING = "moving"
     RESOLVING_ACTION = "resolving landing action"
-    ACTION_COMPLETE = "comleting landing action"
-    IN_JEOPARDY = "at risk of bankruptcy"
+
+    
+class PropertyType(Enum):
+    
+    STREET = "Street"
+    RAILROAD = "Railroad"
+    UTILITY = "Utility"
+    CARD = "Card"
+    TAX = "Tax"
+    JAIL = "Jail"
+    FREE_SPACE = "Free Space"
+

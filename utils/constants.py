@@ -3,6 +3,9 @@ TITLE = "Pygame Monopoly 3"
 SCREENSIZE = (1280, 720)
 FPS = (60)
 
+# Random
+RNG_SEED = 12347813129788417301
+
 # State Machine
 SPLASH_DURATION = 2.0
 

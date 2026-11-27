@@ -1,10 +1,13 @@
 from utils import *
+if TYPE_CHECKING:
+    from core import Application
 
 class Die(Sprite):
     def __init__(
             self, 
             size: int,
             pos: Point,
+            start_val: int,
             dice_grp: Dice,
             click_grp: AbstractGroup,
     ) -> None:
@@ -12,10 +15,10 @@ class Die(Sprite):
 
         self.dice = dice_grp
 
+        self._value: int = start_val
         self.images = self._render_images(size=size)
-        self.image = self.images[1]
+        self.image = self.images[self._value]
         self.rect = self.image.get_frect(center=pos)
-        self._value: int = 1
 
         # animation
         self.roll_timer: float
@@ -51,9 +54,9 @@ class Die(Sprite):
         
         self._value = value
         self._status = DiceStatus.ROLLING
+        self.roll_timer = 0.0
         self.frame_timer = 0.0
         self.spf = 1/24
-        self.roll_timer = 0.0
 
 
     def update(self, dt: float) -> None:
@@ -72,7 +75,7 @@ class Die(Sprite):
                     return
 
                 if self.frame_timer >= self.spf:
-                    value = randint(1,6)
+                    value = random.randint(1,6)
                     self.image = self.images[value]
                     self.frame_timer = 0.0
     
@@ -96,23 +99,27 @@ class Die(Sprite):
 class Dice(SpriteGroup):
     def __init__(
         self, 
+        app: Application,
         size: int,
         pos: Point,
         click_grp: AbstractGroup,
     ) -> None:
 
         offset = Vector(size * 0.6, 0)
+        self.rng = app.rng.dice
         
         self.die1 = Die(
             size=size, 
             pos=pos - offset,
+            start_val=self.rng.randint(1,6),
             dice_grp=self,
             click_grp=click_grp
         )
 
         self.die2 = Die(
             size=size, 
-            pos=pos + offset, 
+            pos=pos + offset,
+            start_val=self.rng.randint(1,6),
             dice_grp=self,
             click_grp=click_grp,
         )
@@ -158,41 +165,22 @@ class Dice(SpriteGroup):
                 f"Invalid forced roll value: {force_val}"
             )
 
+        # Burn 2 RNG values even if force val given
+        rand1 = self.rng.randint(1,6)
+        rand2 = self.rng.randint(1,6)
+
         d1 = (
-            randint(1,6) if force_val is None
+            rand1 if force_val is None
             else(
                 force_val // 2 if force_double
                 else min(6, force_val - 1))
         )
 
         d2 = (
-            randint(1,6) if force_val is None
+            rand2 if force_val is None
             else force_val - d1
         )
 
-        """
-        if force_val is None:
-            d1 = randint(1,6)
-            d2 = randint(1,6)
-
-        elif force_double:
-            d1 = force_val // 2
-            d2 = force_val - d1
-
-        else:
-            d1, d2 = {
-                2: (1,1),
-                3: (2,1),
-                4: (3,1),
-                5: (4,1),
-                6: (5,1),
-                7: (6,1),
-                8: (6,2),
-                9: (6,3),
-                10: (6,4),
-                11: (6,5),
-                12: (6,6),
-            }[force_val]"""
 
         self.die1.roll(d1)
         self.die2.roll(d2)

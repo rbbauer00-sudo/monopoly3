@@ -36,7 +36,7 @@ class Property:
         self._purchase_price: int | None = (
             property_data["purchase_price"]
         )
-        self._rent_values: rent_list | None = (
+        self._rent_values: RentList | None = (
             property_data["rent_values"]
         )
         
@@ -106,7 +106,7 @@ class Property:
             slot = 0
         
         else:
-            slot = choice(available)
+            slot = random.choice(available)
 
         player.set_landing_slot(slot)
 
@@ -147,11 +147,11 @@ class Property:
                 y = rect.bottom - PROP_MARGIN
 
                 positions.append((
-                    x + uniform(
+                    x + random.uniform(
                         -JV_WIDTH * 0.1, 
                         JV_WIDTH * 0.1
                     ),
-                    y - uniform(
+                    y - random.uniform(
                         0, 
                         JV_WIDTH * 0.2
                     ),
@@ -174,17 +174,17 @@ class Property:
                 ) /3
 
                 positions.append((
-                    x + uniform(
+                    x + random.uniform(
                         -JV_WIDTH * 0.1, 
                         JV_WIDTH * 0.1,
                     ),
-                    y + uniform(
+                    y + random.uniform(
                         -JV_WIDTH * 0.1, 
                         JV_WIDTH * 0.1,
                     ),
                 ))
 
-            shuffle(positions)
+            random.shuffle(positions)
             return positions
 
         # All other spaces:
@@ -198,8 +198,8 @@ class Property:
             for _ in range(200):
 
                 candidate = (
-                    uniform(area.left, area.right),
-                    uniform(area.top, area.bottom),
+                    random.uniform(area.left, area.right),
+                    random.uniform(area.top, area.bottom),
                 )
                 
                 if all(

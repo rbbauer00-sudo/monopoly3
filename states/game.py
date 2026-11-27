@@ -14,6 +14,7 @@ class GameState(ApplicationState):
         self.board.create_players()
 
         self.dice = Dice(
+            app=self.app,
             size=40,
             pos=(
                 SCREENSIZE[0] * 0.75, 

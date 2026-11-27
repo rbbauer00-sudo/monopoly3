@@ -1,8 +1,6 @@
 from utils import *
 from .state_machine import StateMachine
 
-logger = logging.getLogger(__name__)
-
 class Application:
     def __init__(
         self,
@@ -16,6 +14,8 @@ class Application:
 
         self.screen = pg.display.set_mode(size)
         self.clock = Clock()
+
+        self.rng = GameRNG(RNG_SEED)
 
         self.running: bool
         self.fps = fps
@@ -41,6 +41,7 @@ class Application:
 
     def run(self):
         self.running = True
+        print(f"\n Starting {TITLE}...")
 
         try:
                 
@@ -56,12 +57,6 @@ class Application:
                 self.draw()
 
 
-        except KeyboardInterrupt:
-            logger.info("Application interrupted by user.")
-
-        except Exception:
-            logger.exception("Unhnadled application exception.")
-            raise
 
         finally:
             self.states.clear()

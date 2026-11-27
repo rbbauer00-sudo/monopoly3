@@ -4,6 +4,7 @@ if TYPE_CHECKING:
         from .property import Property
         class Card:...
 
+
 class Player(Sprite):
     def __init__(
             self, 
@@ -28,8 +29,11 @@ class Player(Sprite):
             self._location_idx: int = 0
             self._landing_slot: int | None = None
             self._waypoints: list[Point] = []
-            self._player_status = PlayerStatus.READY
             self._pos: Vector
+
+            # State management
+            self._state = PlayerState.READY
+            self._return_state: PlayerState | None = None
     
             # Image
             self.image = Surface((1,1), pg.SRCALPHA)
@@ -46,7 +50,7 @@ class Player(Sprite):
             player=self,
         )
         self.image = self._render_image()
-        self.rect = self.image.get_frect(
+        self.rect: FRect = self.image.get_frect(
             midbottom=self._pos
         )
 
@@ -103,21 +107,21 @@ class Player(Sprite):
 
 
     @property
-    def player_status(self) -> PlayerStatus:
-        return self._player_status
+    def state(self) -> PlayerState:
+        return self._state
 
 
-    def set_status(
+    def set_state(
         self, 
-        status: PlayerStatus
+        status: PlayerState
     ) -> None:
         
-        if not isinstance(status, PlayerStatus):
+        if not isinstance(status, PlayerState):
             raise ValueError(
                 f"Unexpected status type: {type(status)}."
             )
         
-        self._player_status = status
+        self._state = status
 
 
     def advance(
@@ -215,13 +219,13 @@ class Player(Sprite):
 
     def update(self, dt: float) -> None:
 
-        match self._player_status:
+        match self._state:
 
-            case PlayerStatus.READY:
+            case PlayerState.READY:
                 return
 
 
-            case PlayerStatus.MOVING:
+            case PlayerState.MOVING:
                 self.elapsed += dt
                 t = min(self.elapsed / self.duration, 1.0)
                 
@@ -234,19 +238,19 @@ class Player(Sprite):
 
                 if t >= 1.0:
                     self._waypoints.pop()
-                    self._player_status = PlayerStatus.READY
+                    self._state = PlayerState.READY
 
                     if self._waypoints:
                         self._move_to(self._waypoints[-1])
                     
                     else:...
-                        #self._player_status = PlayerStatus.RESOLVING_ACTION
+                        #self._state = PlayerState.RESOLVING_ACTION
                         #self.location.landing_action(self)
                 
             case _:
                 raise RuntimeError(
                     "Unexpected player status for player"
-                    f"{self.index}: {self._player_status}."
+                    f"{self.index}: {self._state}."
                 )
 
     
@@ -257,14 +261,14 @@ class Player(Sprite):
     
     ) -> None:
 
-        if self._player_status is not PlayerStatus.READY:
+        if self._state is not PlayerState.READY:
             raise RuntimeError(
                 "Movement initiated while "
                 f"player{self.index} "
-                f"is {self._player_status.value}."
+                f"is {self._state.value}."
             )
 
-        self._player_status = PlayerStatus.MOVING
+        self._state = PlayerState.MOVING
         self.start_pos = self._pos.copy()
         self.target_pos = Vector(destination)
 
