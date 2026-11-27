@@ -45,26 +45,35 @@ class Property:
             prop_width=prop_width, 
             prop_height=prop_height,
         )
+        self.rect = self.image.get_frect(
+            topleft=topleft
+        )
 
-        self.rect = self.image.get_frect(topleft=topleft)
-        self.landing_positions = self._generate_landing_positons()
+        
+        self.landing_positions = (
+            self._generate_landing_positons()
+        )
+
 
     @property
     def index(self) -> int:
         return self._index
 
+
     @property
     def name(self) -> str:
         return self._name
+
 
     @property
     def num_buildings(self) -> int:
         return len(self.buildings)
 
+
     @property
     def visiting_players(self) -> list[Player]:
         return [
-            player for player in self.board.game.players
+            player for player in self.board.players
             if player.location_idx == self.index
         ]
 
@@ -77,7 +86,10 @@ class Property:
         occupied = {
             _player.landing_slot
             for _player in self.visiting_players
-            if _player is not player and _player.landing_slot is not None
+            if (
+                _player is not player 
+                and _player.landing_slot is not None
+            )
         }
 
         available = [
@@ -92,12 +104,16 @@ class Property:
 
         if self.index != 10 and 0 in available:
             slot = 0
+        
         else:
             slot = choice(available)
 
-        player.landing_slot = slot
+        player.set_landing_slot(slot)
 
-        return Vector(self.landing_positions[slot]) + BOARD_OFFSET
+        return (
+            Vector(self.landing_positions[slot]) 
+            + self.board.offset
+        )
 
 
     def _generate_landing_positons(
@@ -115,7 +131,9 @@ class Property:
         )
 
         if area.width <= 0 or area.height <= 0:
-            raise ValueError("Property too small for player placement.")
+            raise ValueError(
+                "Property too small for player placement."
+            )
 
         assert self.rect.contains(area)
 
@@ -129,15 +147,26 @@ class Property:
                 y = rect.bottom - PROP_MARGIN
 
                 positions.append((
-                    x + uniform(-JV_WIDTH * 0.1, JV_WIDTH * 0.1),
-                    y - uniform(0, JV_WIDTH * 0.2),
+                    x + uniform(
+                        -JV_WIDTH * 0.1, 
+                        JV_WIDTH * 0.1
+                    ),
+                    y - uniform(
+                        0, 
+                        JV_WIDTH * 0.2
+                    ),
                 ))
 
             # Three positions along left side 
             for i in range(3):
                 x = rect.left + JV_WIDTH / 2
 
-                usable_top = rect.top + PLAYER_SIZE + PROP_MARGIN
+                usable_top = (
+                    rect.top 
+                    + PLAYER_SIZE 
+                    + PROP_MARGIN
+                )
+                
                 usable_bottom = rect.bottom - JV_WIDTH
 
                 y = usable_top + (i + 0.5) * (
@@ -145,8 +174,14 @@ class Property:
                 ) /3
 
                 positions.append((
-                    x + uniform(-JV_WIDTH * 0.1, JV_WIDTH * 0.1),
-                    y + uniform(-JV_WIDTH * 0.1, JV_WIDTH * 0.1),
+                    x + uniform(
+                        -JV_WIDTH * 0.1, 
+                        JV_WIDTH * 0.1,
+                    ),
+                    y + uniform(
+                        -JV_WIDTH * 0.1, 
+                        JV_WIDTH * 0.1,
+                    ),
                 ))
 
             shuffle(positions)
@@ -154,7 +189,10 @@ class Property:
 
         # All other spaces:
         total_area = area.width * area.height
-        min_dist_squared = (total_area / MAX_PLAYERS) * spacing ** 2
+        min_dist_squared = (
+            (total_area / MAX_PLAYERS) 
+            * spacing ** 2
+        )
 
         while len(positions) < MAX_PLAYERS:
             for _ in range(200):
@@ -196,7 +234,10 @@ class Property:
         assert all(
             self.rect.collidepoint(pos)
             for pos in positions
-        ), "Generated landing point outside property rectangle."
+        ), (
+            "Generated landing point outside "
+            "property rectangle."
+            )
 
         return positions
 
@@ -213,10 +254,19 @@ class Property:
             else (prop_width, prop_height)
         )
         
-        image = pg.surface.Surface(size=(w,h), flags=pg.SRCALPHA)
+        image = pg.surface.Surface(
+            size=(w,h), 
+            flags=pg.SRCALPHA,
+        )
         rect = image.get_frect()
-        color = "light grey" if self.index < 40 else "grey"
+        
+        color = (
+            "light grey" 
+            if self.index < 40 
+            else "grey"
+        )
         image.fill(color)
+        
         pg.draw.rect(
             surface=image, 
             color='black', 
@@ -225,12 +275,24 @@ class Property:
         )
 
         # Render text
-        text_surf = BOARD_FONT.render(self.name, True, 'black', wraplength=int(w))
-        text_rect = text_surf.get_frect(midtop=(rect.midtop + Vector(0,10)))
-        if self.index == 10:
-            text_rect.bottom = rect.bottom - JV_WIDTH // 2
-        image.blit(text_surf, text_rect)
+        text_surf = BOARD_FONT.render(
+            text=self.name, 
+            antialias=True, 
+            color='black', 
+            wraplength=int(w),
+        )
 
+        text_rect = text_surf.get_frect(
+            midtop=(rect.midtop + Vector(0,10))
+        )
+        
+        if self.index == 10:
+            text_rect.bottom = (
+                rect.bottom 
+                - JV_WIDTH // 2
+            )
+        
+        image.blit(text_surf, text_rect)
 
         angle = (
             -90 if 10 < self.index < 20

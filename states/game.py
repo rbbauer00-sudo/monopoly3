@@ -11,6 +11,7 @@ class GameState(ApplicationState):
         self.players = SpriteGroup()
 
         self.board = Board(game=self)
+        self.board.create_players()
 
         self.dice = Dice(
             size=40,
@@ -19,6 +20,17 @@ class GameState(ApplicationState):
                 SCREENSIZE[1] * 0.75,
             ),
             click_grp=self.clickable_sprites,
+        )
+
+        self.board.create_players(
+            "Bill",
+            "Dale",
+            "Hank",
+            "Boohmauer",
+            "Peggy",
+            "Bobby",
+            "Luanne",
+            "Joseph",
         )
 
 
@@ -62,8 +74,13 @@ class GameState(ApplicationState):
         except RuntimeError as e:
             print(e)
 
+        except GameRuleViolation as e:
+            print(e)
+
+
     def update(self, dt: float) -> None:
         self.dice.update(dt)
+        self.players.update(dt)
 
 
     def draw(self, surface: Surface) -> None:

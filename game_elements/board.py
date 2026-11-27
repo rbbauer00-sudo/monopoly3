@@ -1,7 +1,10 @@
 from utils import *
 from .property import Property
+from .player import Player
+
 if TYPE_CHECKING:
     from states import GameState
+
 
 class Board(Sprite):
     def __init__(
@@ -11,6 +14,8 @@ class Board(Sprite):
         super().__init__()
 
         self.game = game
+        self.players: list[Player] = []
+        
         self.offset = Vector(BOARD_OFFSET)
         size = (
             pg.display.get_window_size()[1] 
@@ -34,6 +39,57 @@ class Board(Sprite):
     def properties(self) -> tuple[Property, ...]:
         return self._properties
 
+
+    def draw(self, surface: Surface):
+        surface.blit(self.image, self.rect)
+        self.buildings.draw(surface)
+
+
+    def create_players(self, *names: str | None) -> None:
+        for name in names:
+            self._add_player(name)
+
+
+    def _add_player(
+        self, 
+        name: str| None = None,
+    ) -> None:
+        
+        index = len(self.players)
+        
+        if index >= MAX_PLAYERS:
+            raise(
+                RuntimeError(
+                    "Maximum players exceeded."
+                )
+            )
+        
+        color =( 
+            "#FF6B6B",
+            "#FFA94D",
+            "#FFE066",
+            "#69DB7C",
+            "#66D9E8",
+            "#74A9FF",
+            "#B197FC",
+            "#F783D0",
+        )[index % MAX_PLAYERS]
+        
+        if name is None:
+            name = f"Player {index}"
+
+        player = Player(
+            board=self,
+            player_grp=self.game.players
+            )
+
+        player.reset(
+            name=name,
+            index=index,
+            color=color,
+        )
+        
+        self.players.append(player)
 
     def _render_properties(
         self, 
@@ -96,6 +152,3 @@ class Board(Sprite):
         return image
 
 
-    def draw(self, surface: Surface):
-        surface.blit(self.image, self.rect)
-        self.buildings.draw(surface)
