@@ -316,7 +316,7 @@ class Player(Sprite):
 
             case PlayerState.MOVING:
                 self._elapsed_ms += dt_ms
-                t = min(self._elapsed_ms // self._duration_ms, 1000)
+                t = min(self._elapsed_ms / self._duration_ms, 1.0)
                 
                 self._pos = self._start_pos.lerp(
                     self._target_pos, t,
@@ -381,13 +381,16 @@ class Player(Sprite):
     ) -> None:
         self._start_pos = self._pos.copy()
         self._target_pos = Vector(destination)
+
         distance = self._start_pos.distance_to(
             self._target_pos
         )
+
         self._duration_ms = max(
-            1000,
+            1.0,
             distance / speed * 1000    
         )
+        
         self._elapsed_ms = 0
 
 
