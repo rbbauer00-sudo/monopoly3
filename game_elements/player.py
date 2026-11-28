@@ -250,7 +250,10 @@ class Player(Sprite):
         
         num_spaces = prop.index - self._location_idx
         num_spaces %= 40
-        self.advance(num_spaces=num_spaces)
+        self.advance(
+            num_spaces=num_spaces,
+            next_action=next_action,
+        )
 
 
     def pass_go(self):
@@ -390,7 +393,7 @@ class Player(Sprite):
             1.0,
             distance / speed * 1000    
         )
-        
+
         self._elapsed_ms = 0
 
 
