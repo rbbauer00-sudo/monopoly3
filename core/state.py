@@ -26,7 +26,7 @@ class ApplicationState(ABC):
         pass
 
     @abstractmethod
-    def update(self, dt: float) -> None:
+    def update(self, dt_ms: int) -> None:
         pass
 
     @abstractmethod

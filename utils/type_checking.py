@@ -11,3 +11,5 @@ type RentList = tuple[int, int, int, int, int, int]
 type SeedType = (
     int | float | str | bytes | bytearray | None
 )
+
+type PlayerAction = Callable[[], None]

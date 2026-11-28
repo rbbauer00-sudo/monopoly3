@@ -59,9 +59,9 @@ class StateMachine:
         if self.current is not None:
             self.current.handle_event(event)
 
-    def update(self, dt: float) -> None:
+    def update(self, dt_ms: int) -> None:
         if self.current is not None:
-            self.current.update(dt)
+            self.current.update(dt_ms)
 
     def draw(self, surface: Surface) -> None:
         if self.empty:

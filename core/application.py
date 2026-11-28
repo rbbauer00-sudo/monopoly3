@@ -42,18 +42,19 @@ class Application:
     def run(self):
         self.running = True
         print(f"\n Starting {TITLE}...")
+        print(f"\n RNG Seed: {self.rng.master_seed}")
 
         try:
                 
             while self.running:
                 
-                dt = self.clock.tick(self.fps) / 1000.0
+                dt_ms = self.clock.tick(self.fps)
                 self.handle_events()
                 
                 if not self.running or self.states.empty:
                     break
 
-                self.states.update(dt)
+                self.states.update(dt_ms)
                 self.draw()
 
 

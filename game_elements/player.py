@@ -14,6 +14,7 @@ class Player(Sprite):
             
             super().__init__(player_grp)
             self._board = board
+            self.dice = board.game.dice
     
             # Player Data
             self._name: str = ""
@@ -30,10 +31,15 @@ class Player(Sprite):
             self._landing_slot: int | None = None
             self._waypoints: list[Point] = []
             self._pos: Vector
+            self._start_pos: Vector
+            self._target_pos: Vector
+            self._move_speed: float
+            self._duration: float
+            self._elapsed: float
 
             # State management
             self._state = PlayerState.READY
-            self._return_state: PlayerState | None = None
+            self._next_action: PlayerAction | None = None
     
             # Image
             self.image = Surface((1,1), pg.SRCALPHA)
@@ -41,6 +47,8 @@ class Player(Sprite):
 
 
     def reset(self, name:str , index, color) -> None:
+        self._waypoints.clear()
+        self.set_state(PlayerState.READY)
         self._money = STARTING_MONEY
         self._name = name
         self._index = index
@@ -53,10 +61,6 @@ class Player(Sprite):
         self.rect: FRect = self.image.get_frect(
             midbottom=self._pos
         )
-
-
-    def set_landing_slot(self, slot: int | None) -> None:
-        self._landing_slot = slot
 
 
     @property
@@ -111,23 +115,83 @@ class Player(Sprite):
         return self._state
 
 
+    def set_landing_slot(self, slot: int | None) -> None:
+        self._landing_slot = slot
+
     def set_state(
         self, 
-        status: PlayerState
+        state: PlayerState,
+        next_action: PlayerAction | None = None,
     ) -> None:
         
-        if not isinstance(status, PlayerState):
-            raise ValueError(
-                f"Unexpected status type: {type(status)}."
+        if not isinstance(state, PlayerState):
+            raise TypeError(
+                f"Unexpected status type: {type(state)}."
             )
         
-        self._state = status
+        self._state = state
+        self._next_action = next_action
+
+
+    def _finish_action(self) -> None:
+        action = self._next_action
+        self.set_state(PlayerState.READY)
+        if action is not None:
+            action()
+
+
+    def roll_for_turn(
+        self, 
+        force_val: int | None = None, 
+        force_doubles: bool = False,
+        *,
+        next_action: PlayerAction | None = None,
+    ) -> None:
+        
+        if self.state is not PlayerState.READY:
+            raise NotReadyError(
+                f"Player.roll_for_turn() called while "
+                f"{self} is {self.state.value}."
+            ) 
+        
+        if self.is_in_jail:
+            raise RuntimeError(
+                "Player.roll_for_turn() called "
+                f"while {self} is in jail."
+            )
+
+        d1, d2 = self.dice.roll(
+            force_val=force_val, 
+            force_doubles=force_doubles
+        )
+
+        num_spaces = d1 + d2
+        doubles = d1 == d2
+
+        def action() -> None:
+            self.advance(
+                num_spaces=num_spaces,
+                next_action=next_action,
+            )
+            
+        self.set_state(
+            PlayerState.WAITING, 
+            next_action = action,
+        )
 
 
     def advance(
         self, 
         num_spaces: int,
+        *,
+        next_action: PlayerAction | None = None,
     ) -> None:
+
+        if self.state is not PlayerState.READY:
+            raise NotReadyError(
+                "Player.advance() called while "
+                f"{self} is {self.state.value}."
+            )
 
         if self.is_in_jail:
             raise RuntimeError(
@@ -136,6 +200,8 @@ class Player(Sprite):
             )
 
         if num_spaces == 0:
+            if next_action is not None:
+                next_action()
             return
         
         start_idx = self.location_idx 
@@ -167,15 +233,23 @@ class Player(Sprite):
 
         # Update location and waypoints
         self._location_idx = end_idx
-        self._move_to(self._waypoints[-1])
+        self._move_to(
+            destination=self._waypoints.pop(),
+            next_action=next_action
+        )
+
         print(f"{self} moved {num_spaces} spaces.")
 
 
     def advance_to(
         self, 
         prop: Property,
+        *,
+        next_action: PlayerAction | None = None,
     ) -> None:
-        num_spaces = (prop.index -  self._location_idx) % 40
+        
+        num_spaces = prop.index - self._location_idx
+        num_spaces %= 40
         self.advance(num_spaces=num_spaces)
 
 
@@ -184,20 +258,28 @@ class Player(Sprite):
         self.deposit(200)
 
 
-    def deposit(self, amt) -> None:
+    def deposit(
+        self, 
+        amt,
+    ) -> None:
         if amt < 0:
             raise ValueError(
                 f"Invalid deposit amount: {amt}. "
                 "Must be >= 0"
             )
+        
         self._money += amt
+
         print(
             f"{self} collected ${amt} and "
             f"now has ${self.money}."
         )
 
 
-    def withdraw(self, amt) -> None:
+    def withdraw(
+        self, 
+        amt: int
+    ) -> None:
         if amt < 0:
             raise ValueError(
                 f"Invalid withdrawal amount: {amt}. "
@@ -205,7 +287,7 @@ class Player(Sprite):
             )
 
         if amt > self.money:
-            raise GameRuleViolation(
+            raise InsufficientFundsError(
                 f"{self} does not have enough money "
                 "to cover ${amt} withdrawal."
             )
@@ -217,40 +299,45 @@ class Player(Sprite):
         )
 
 
-    def update(self, dt: float) -> None:
+    def update(
+        self, 
+        dt_ms: int
+    ) -> None:
 
-        match self._state:
+        match self.state:
 
             case PlayerState.READY:
                 return
 
+            case PlayerState.WAITING:
+                if self.dice.state is DiceState.READY:
+                    self._finish_action()
+
 
             case PlayerState.MOVING:
-                self.elapsed += dt
-                t = min(self.elapsed / self.duration, 1.0)
+                self._elapsed += dt_ms
+                t = min(self._elapsed / self._duration, 1.0)
                 
-                self._pos = self.start_pos.lerp(
-                    self.target_pos,
-                    t,
+                self._pos = self._start_pos.lerp(
+                    self._target_pos, t,
                 )
 
                 self.rect.midbottom = self._pos
 
                 if t >= 1.0:
-                    self._waypoints.pop()
-                    self._state = PlayerState.READY
-
                     if self._waypoints:
-                        self._move_to(self._waypoints[-1])
-                    
-                    else:...
-                        #self._state = PlayerState.RESOLVING_ACTION
-                        #self.location.landing_action(self)
-                
+                        self._start_segment(
+                            self._waypoints.pop(),
+                            self._move_speed,
+                        )
+
+                    else:
+                        self._finish_action()
+
             case _:
                 raise RuntimeError(
-                    "Unexpected player status for player"
-                    f"{self.index}: {self._state}."
+                    "Unexpected player state for "
+                    f"{self}: {self._state}."
                 )
 
     
@@ -258,31 +345,59 @@ class Player(Sprite):
         self,
         destination: Point,
         speed: float = 500,
-    
+        *,
+        next_action: PlayerAction | None = None,
     ) -> None:
-
-        if self._state is not PlayerState.READY:
-            raise RuntimeError(
-                "Movement initiated while "
-                f"player{self.index} "
+        
+        if self.state is not PlayerState.READY:
+            raise NotReadyError(
+                f"Movement initiated while {self} "
                 f"is {self._state.value}."
             )
 
-        self._state = PlayerState.MOVING
-        self.start_pos = self._pos.copy()
-        self.target_pos = Vector(destination)
+        if speed <= 0:
+            raise ValueError(
+                f"Invalid movement speed: {speed}. "
+                "Speed must be a positive integer."
+            )
 
-        distance = self.start_pos.distance_to(self.target_pos)
+        self._move_speed = speed
+        
+        self.set_state(
+            state=PlayerState.MOVING, 
+            next_action=next_action,
+        )
+        
+        self._start_segment(
+            destination=destination,
+            speed=speed,
+        )
 
-        self.duration = max(1.0, distance / speed * 1000)
-        self.elapsed = 0.0
 
+    def _start_segment(
+        self, 
+        destination: Point, 
+        speed: float
+    ) -> None:
+        self._start_pos = self._pos.copy()
+        self._target_pos = Vector(destination)
+        distance = self._start_pos.distance_to(
+            self._target_pos
+        )
+        self._duration = max(
+            1.0,
+            distance / speed * 1000    
+        )
+        self._elapsed = 0.0
+
+
+        
 
     def _snap_to(
         self, 
         destination: Point, 
         ) -> None:
-        """Moves sprite instantly to destination."""
+        
         self._pos = Vector(destination)
         self.rect.midbottom = self._pos
 
@@ -290,13 +405,13 @@ class Player(Sprite):
     def _generate_waypoints(
         self, 
         start_idx: int, 
-        num_spaces: int
+        num_spaces: int,
     ) -> list[Point]:
 
         end_idx = start_idx + num_spaces
         destination_idx = end_idx % 40
 
-        first_corner =(start_idx // 10 +1) * 10
+        first_corner =(start_idx // 10 + 1) * 10
 
         corner_indices = range(
             first_corner,

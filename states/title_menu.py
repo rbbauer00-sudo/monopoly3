@@ -37,7 +37,7 @@ class TitleMenu(ApplicationState):
                     self.app.quit()
 
 
-    def update(self, dt: float) -> None:
+    def update(self, dt_ms: int) -> None:
         pass
 
 

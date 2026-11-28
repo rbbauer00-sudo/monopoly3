@@ -15,7 +15,7 @@ class ColorGroup(Enum):
     UTILITY = "Utility"
 
 
-class DiceStatus(Enum):
+class DiceState(Enum):
     READY = "ready for input"
     ROLLING = "rolling"
     #REBOUNDING
@@ -27,9 +27,9 @@ class DiceStatus(Enum):
 
 class PlayerState(Enum):
     READY = "waiting for player input"
-    WAITING_ON_DICE = "waiting on dice"
+    WAITING = "waiting on dice"
     MOVING = "moving"
-    RESOLVING_ACTION = "resolving landing action"
+    RESOLVING = "resolving landing action"
 
     
 class PropertyType(Enum):

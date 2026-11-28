@@ -10,11 +10,14 @@ class GameState(ApplicationState):
         self.clickable_sprites = SpriteGroup()
         self.players = SpriteGroup()
 
-        self.board = Board(game=self)
-        self.board.create_players()
-
+        self.board = Board(
+            game=self,
+            rng = self.app.rng.init_rng
+        )
+        
         self.dice = Dice(
-            app=self.app,
+            rng=self.app.rng.dice_rng,
+            board=self.board,
             size=40,
             pos=(
                 SCREENSIZE[0] * 0.75, 
@@ -23,15 +26,9 @@ class GameState(ApplicationState):
             click_grp=self.clickable_sprites,
         )
 
+
         self.board.create_players(
-            "Bill",
-            "Dale",
-            "Hank",
-            "Boohmauer",
-            "Peggy",
-            "Bobby",
-            "Luanne",
-            "Joseph",
+            *([None] * 2)
         )
 
 
@@ -79,9 +76,9 @@ class GameState(ApplicationState):
             print(e)
 
 
-    def update(self, dt: float) -> None:
-        self.dice.update(dt)
-        self.players.update(dt)
+    def update(self, dt_ms: int) -> None:
+        self.dice.update(dt_ms)
+        self.players.update(dt_ms)
 
 
     def draw(self, surface: Surface) -> None:

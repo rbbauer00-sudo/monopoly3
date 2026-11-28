@@ -1,12 +1,14 @@
 from utils import *
 if TYPE_CHECKING:
     from core import Application
+    from .board import Board
 
 class Die(Sprite):
     def __init__(
             self, 
             size: int,
             pos: Point,
+            board: Board,
             start_val: int,
             dice_grp: Dice,
             click_grp: AbstractGroup,
@@ -14,6 +16,7 @@ class Die(Sprite):
         super().__init__(click_grp)
 
         self.dice = dice_grp
+        self.board = board
 
         self._value: int = start_val
         self.images = self._render_images(size=size)
@@ -23,12 +26,12 @@ class Die(Sprite):
         # animation
         self.roll_timer: float
         self.frame_timer: float
-        self._status: DiceStatus = DiceStatus.READY
+        self._state: DiceState = DiceState.READY
 
 
     @property
-    def status(self) -> DiceStatus:
-        return self._status
+    def state(self) -> DiceState:
+        return self._state
 
 
     @property
@@ -37,14 +40,15 @@ class Die(Sprite):
 
 
     def on_click(self) -> None:
-        self.dice.roll()
+        player = self.board.current_player
+        player.roll_for_turn()
 
 
     def roll(self, value: int) -> None:
-        if self.status is not DiceStatus.READY:
-            raise RuntimeError(
+        if self.state is not DiceState.READY:
+            raise NotReadyError(
                 "Die.roll() called while die "
-                f"is {self.status.value}."
+                f"is {self.state.value}."
             )
         
         if not 1 <= value <= 6:
@@ -53,28 +57,28 @@ class Die(Sprite):
             )
         
         self._value = value
-        self._status = DiceStatus.ROLLING
+        self._state = DiceState.ROLLING
         self.roll_timer = 0.0
         self.frame_timer = 0.0
-        self.spf = 1/24
+        self.mspf = 1000 / 24
 
 
-    def update(self, dt: float) -> None:
-        match self.status:
-            case DiceStatus.READY:
+    def update(self, dt_ms) -> None:
+        match self.state:
+            case DiceState.READY:
                 return
 
-            case DiceStatus.ROLLING:
+            case DiceState.ROLLING:
                 #TODO: Formalize die rolling behavior
-                self.frame_timer += dt
-                self.roll_timer += dt
+                self.frame_timer += dt_ms
+                self.roll_timer += dt_ms
                 
-                if self.roll_timer >= 1.0:
+                if self.roll_timer >= 750:
                     self.image = self.images[self.value]
-                    self._status = DiceStatus.READY
+                    self._state = DiceState.READY
                     return
 
-                if self.frame_timer >= self.spf:
+                if self.frame_timer >= self.mspf:
                     value = random.randint(1,6)
                     self.image = self.images[value]
                     self.frame_timer = 0.0
@@ -99,18 +103,21 @@ class Die(Sprite):
 class Dice(SpriteGroup):
     def __init__(
         self, 
-        app: Application,
+        board: Board,
+        rng: random.Random,
         size: int,
         pos: Point,
         click_grp: AbstractGroup,
     ) -> None:
 
         offset = Vector(size * 0.6, 0)
-        self.rng = app.rng.dice
+        self.board = board
+        self.rng = rng
         
         self.die1 = Die(
             size=size, 
             pos=pos - offset,
+            board=self.board,
             start_val=self.rng.randint(1,6),
             dice_grp=self,
             click_grp=click_grp
@@ -119,6 +126,7 @@ class Dice(SpriteGroup):
         self.die2 = Die(
             size=size, 
             pos=pos + offset,
+            board=self.board,
             start_val=self.rng.randint(1,6),
             dice_grp=self,
             click_grp=click_grp,
@@ -138,23 +146,23 @@ class Dice(SpriteGroup):
 
 
     @property
-    def status(self) -> DiceStatus:
-        return DiceStatus.ROLLING if any(
-            die.status is not DiceStatus.READY
+    def state(self) -> DiceState:
+        return DiceState.ROLLING if any(
+            die.state is not DiceState.READY
             for die in (self.die1, self.die2)
-        ) else DiceStatus.READY
+        ) else DiceState.READY
 
 
     def roll(
         self, 
         force_val: int | None = None,
-        force_double: bool = False,
+        force_doubles: bool = False,
     ) -> DiceResult:
         
-        if self.status is not DiceStatus.READY:
-            raise RuntimeError(
+        if self.state is not DiceState.READY:
+            raise NotReadyError(
                 "Dice.roll() called when dice are "
-                f"{self.status.value}."
+                f"{self.state.value}."
             )
         
         if (
@@ -172,7 +180,7 @@ class Dice(SpriteGroup):
         d1 = (
             rand1 if force_val is None
             else(
-                force_val // 2 if force_double
+                force_val // 2 if force_doubles
                 else min(6, force_val - 1))
         )
 

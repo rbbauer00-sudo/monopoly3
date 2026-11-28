@@ -5,17 +5,18 @@ from .player import Player
 if TYPE_CHECKING:
     from states import GameState
 
-
 class Board(Sprite):
     def __init__(
         self,
         game: GameState,
+        rng: random.Random,
     ) -> None:
         super().__init__()
 
         self.game = game
-        self.players: list[Player] = []
+        self.rng = rng
         
+        self.players: list[Player] = []
         self.offset = Vector(BOARD_OFFSET)
         size = (
             pg.display.get_window_size()[1] 
@@ -49,6 +50,9 @@ class Board(Sprite):
         for name in names:
             self._add_player(name)
 
+        choose = self.rng.choice
+        self.current_player = choose(self.players)
+
 
     def _add_player(
         self, 
@@ -59,7 +63,7 @@ class Board(Sprite):
         
         if index >= MAX_PLAYERS:
             raise(
-                RuntimeError(
+                MaxPlayersExceeded(
                     "Maximum players exceeded."
                 )
             )
@@ -90,6 +94,27 @@ class Board(Sprite):
         )
         
         self.players.append(player)
+
+
+    #TODO: def reset(self, seed: SeedType) -> None:
+
+
+    def cycle_current_player(self) -> Player:
+        current_idx = self.players.index(self.current_player)
+        num_players = len(self.players)
+
+        for offset in range(1, num_players + 1):
+            index = (current_idx + offset) % num_players
+            player = self.players[index]
+
+            if not player.is_bankrupt:
+                self.current_player = player
+                return player
+
+        raise RuntimeError(
+            "Active player not found."
+        )
+
 
     def _render_properties(
         self, 

@@ -24,8 +24,8 @@ class SplashScreen(ApplicationState):
         if event.type in (pg.KEYDOWN, pg.MOUSEBUTTONDOWN):
             self.advance()
 
-    def update(self, dt: float) -> None:
-        self.elapsed += dt
+    def update(self, dt_ms: int) -> None:
+        self.elapsed += dt_ms
 
         if self.elapsed >= SPLASH_DURATION:
             self.advance()

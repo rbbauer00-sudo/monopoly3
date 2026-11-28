@@ -15,7 +15,7 @@ class GameRNG:
         seed: SeedType = None
     ) -> None:
 
-        self.master_seed = (
+        self._master_seed = (
             randbits(64) 
             if seed is None 
             else seed
@@ -23,22 +23,36 @@ class GameRNG:
 
         self._streams: dict[str, random.Random] = {}
 
-        self.dice = self.get_stream("dice")
-        self.chance = self.get_stream("chance")
-        self.community_chest = self.get_stream("community_chest")
+        self.init_rng = self.get_stream("init_rng")
+        self.dice_rng = self.get_stream("dice")
 
-        print(f"RNG master seed: {self.master_seed!r}")
+
+    @property
+    def master_seed(self) -> SeedType:
+        return self._master_seed
+
+
+    def _subseed(self, name: str) -> str:
+        return f"{self.master_seed!r}:{name}"
 
 
     def get_stream(self, name: str) -> random.Random:
         """Return an existing stream or create a new one."""
 
         if name not in self._streams:
-            subseed = f"{self.master_seed!r}:{name}"
-            self._streams[name] = random.Random(subseed)
+            self._streams[name] = random.Random(
+                self._subseed(name)
+            )
 
         return self._streams[name]
 
+    def reset(self, seed: SeedType):
+        if seed is not None:
+            self.master_seed = seed
+
+        for name, rng in self._streams.items():
+            rng.seed(self._subseed(name))
+            
 
     def get_ai_stream(self, player_id: int) -> random.Random:
         """return a dedicated RNG for a computer player."""
