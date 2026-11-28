@@ -28,8 +28,10 @@ class GameState(ApplicationState):
 
 
         self.board.create_players(
-            *([None] * 2)
+            *([None] * 6)
         )
+
+        print(f"{self.board.current_player} goes first.")
 
 
     def pause_game(self) -> None:
@@ -48,7 +50,7 @@ class GameState(ApplicationState):
                     val = (event.key - 50) % 10 + 2
                     if val == 2 and doubles:
                         val = 12
-                    self.dice.roll(val, doubles)
+                    self.board.current_player.roll_for_turn(val, doubles)
 
                 else:
                     match event.key:
@@ -58,19 +60,13 @@ class GameState(ApplicationState):
                         case pg.K_BACKSPACE:
                             self.app.quit()
 
-                        case _:
-                            print(event)
+                        case _:...
 
             if event.type == pg.MOUSEBUTTONDOWN:
                 mpos = event.pos
                 for sprite in self.clickable_sprites:
                     if sprite.rect.collidepoint(mpos):
                         return sprite.on_click()
-                print(event)
-
-
-        except RuntimeError as e:
-            print(e)
 
         except GameRuleViolation as e:
             print(e)

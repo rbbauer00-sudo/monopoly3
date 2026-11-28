@@ -22,6 +22,10 @@ class Application:
         self.title = title
         self.states = StateMachine()
 
+        print(f"\n Starting {TITLE}...")
+        print(f"\n RNG Seed: {self.rng.master_seed}")
+
+
     def quit(self):
         self.running = False
         
@@ -41,9 +45,7 @@ class Application:
 
     def run(self):
         self.running = True
-        print(f"\n Starting {TITLE}...")
-        print(f"\n RNG Seed: {self.rng.master_seed}")
-
+        
         try:
                 
             while self.running:

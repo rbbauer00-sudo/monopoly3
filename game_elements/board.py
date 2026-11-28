@@ -103,12 +103,14 @@ class Board(Sprite):
         current_idx = self.players.index(self.current_player)
         num_players = len(self.players)
 
+
         for offset in range(1, num_players + 1):
             index = (current_idx + offset) % num_players
             player = self.players[index]
 
             if not player.is_bankrupt:
                 self.current_player = player
+                print(f"It is {self.current_player}'s turn.")
                 return player
 
         raise RuntimeError(

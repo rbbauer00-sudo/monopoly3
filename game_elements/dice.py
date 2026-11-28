@@ -189,7 +189,6 @@ class Dice(SpriteGroup):
             else force_val - d1
         )
 
-
         self.die1.roll(d1)
         self.die2.roll(d2)
 

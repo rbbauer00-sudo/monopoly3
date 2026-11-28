@@ -118,6 +118,7 @@ class Player(Sprite):
     def set_landing_slot(self, slot: int | None) -> None:
         self._landing_slot = slot
 
+
     def set_state(
         self, 
         state: PlayerState,
@@ -133,19 +134,10 @@ class Player(Sprite):
         self._next_action = next_action
 
 
-    def _finish_action(self) -> None:
-        action = self._next_action
-        self.set_state(PlayerState.READY)
-        if action is not None:
-            action()
-
-
     def roll_for_turn(
         self, 
         force_val: int | None = None, 
         force_doubles: bool = False,
-        *,
-        next_action: PlayerAction | None = None,
     ) -> None:
         
         if self.state is not PlayerState.READY:
@@ -154,37 +146,126 @@ class Player(Sprite):
                 f"{self} is {self.state.value}."
             ) 
         
+        d1, d2 = self.dice.roll(
+            force_val=force_val, 
+            force_doubles=force_doubles,
+        )
+
+        roll_action = (
+            self._roll_for_jail_release 
+            if self.is_in_jail 
+            else self._roll_to_advance
+        )
+
+        roll_action(d1, d2)
+
+    def _roll_to_advance(
+            self, 
+            d1: int,
+            d2: int,
+        ) -> None:
+        
         if self.is_in_jail:
             raise RuntimeError(
-                "Player.roll_for_turn() called "
+                "Player._roll_for_turn() called "
                 f"while {self} is in jail."
             )
 
-        d1, d2 = self.dice.roll(
-            force_val=force_val, 
-            force_doubles=force_doubles
-        )
-
         num_spaces = d1 + d2
-        doubles = d1 == d2
+        print(f"{self} rolled {num_spaces}.")
+
+        if d1 == d2:
+            self.rolled_doubles_count += 1
+            print(f"DOUBLES!!! ({self.rolled_doubles_count})")
+        
+        else:
+            self.rolled_doubles_count = 0
+
+        if self.rolled_doubles_count >= 3:
+            self.go_to_jail()
+            return
 
         def action() -> None:
-            self.advance(
-                num_spaces=num_spaces,
-                next_action=next_action,
-            )
-            
+            self.advance(num_spaces)
+
         self.set_state(
             PlayerState.WAITING, 
             next_action = action,
         )
 
 
+    def _roll_for_jail_release(
+        self, 
+        d1: int, 
+        d2:int,
+    ) -> None:
+        
+        if not self.is_in_jail:
+            raise RuntimeError(
+                "Player._roll_for_jail_release() called "
+                f"while {self} is not in jail."
+            )
+
+        print(f"{self} rolled to get out of jail.")
+        num_spaces = d1 + d2
+        doubles = d1 == d2
+        
+        if doubles:
+            print("DOUBLES!!!")
+            self._release_from_jail()
+            self.advance(num_spaces)
+            return
+        
+        self.jail_release_attempts += 1
+        if self.jail_release_attempts >= 3:
+            #TODO: pay $50 or use GOOJF card.
+            pass
+
+
+    def _release_from_jail(self) -> None:
+        if not self.is_in_jail:
+            raise RuntimeError(
+                "Player.release_from_jail() called "
+                f"while {self} is not in jail."
+            )
+        self._location_idx = 10
+        self.jail_release_attempts = 0
+        print(f"{self} was released from jail.")
+
+
+    def go_to_jail(self) -> None:
+        
+        if self.is_in_jail:
+            raise RuntimeError(
+                "Player.go_to_jail() called while "
+                f"{self} is in jail."
+            )
+
+        if self.state is not PlayerState.READY:
+            raise RuntimeError(
+                "Player.go_to_jail() called while "
+                f"player is {self.state.value}."
+            )
+
+        jail = self.board.properties[40]
+        
+        destination = (
+            jail.get_landing_position(self)
+        )
+
+        self.rolled_doubles_count = 0
+        self._location_idx = 40
+
+        print(f"{self} was sent to jail!")
+        self._move_to(
+            destination=destination,
+            next_action=jail.landing_action(self)
+        )
+        
+
     def advance(
         self, 
         num_spaces: int,
-        *,
-        next_action: PlayerAction | None = None,
     ) -> None:
 
         if self.state is not PlayerState.READY:
@@ -200,9 +281,9 @@ class Player(Sprite):
             )
 
         if num_spaces == 0:
-            if next_action is not None:
-                next_action()
-            return
+            raise ValueError(
+                f"Invalid num_spaces: 0"
+            )
         
         start_idx = self.location_idx 
         end_idx = start_idx + num_spaces
@@ -214,13 +295,14 @@ class Player(Sprite):
         
         end_idx %= 40
 
+        prop = self.board.properties[end_idx]
+        action = prop.landing_action(player=self)
+
         # Advancing in the negative direction is direct
         if num_spaces < 0:
             self._waypoints = [
                 Vector(
-                    self._board.properties[
-                        end_idx
-                    ].get_landing_position(self)
+                    prop.get_landing_position(self)
                 )
             ]
 
@@ -235,25 +317,20 @@ class Player(Sprite):
         self._location_idx = end_idx
         self._move_to(
             destination=self._waypoints.pop(),
-            next_action=next_action
+            next_action=action,
         )
 
-        print(f"{self} moved {num_spaces} spaces.")
+        print(f"{self} moved {num_spaces} spaces to {prop}.")
 
 
     def advance_to(
         self, 
         prop: Property,
-        *,
-        next_action: PlayerAction | None = None,
     ) -> None:
         
         num_spaces = prop.index - self._location_idx
         num_spaces %= 40
-        self.advance(
-            num_spaces=num_spaces,
-            next_action=next_action,
-        )
+        self.advance(num_spaces)
 
 
     def pass_go(self):
@@ -316,7 +393,6 @@ class Player(Sprite):
                 if self.dice.state is DiceState.READY:
                     self._finish_action()
 
-
             case PlayerState.MOVING:
                 self._elapsed_ms += dt_ms
                 t = min(self._elapsed_ms / self._duration_ms, 1.0)
@@ -342,6 +418,13 @@ class Player(Sprite):
                     "Unexpected player state for "
                     f"{self}: {self._state}."
                 )
+
+            
+    def _finish_action(self) -> None:
+        action = self._next_action
+        self.set_state(PlayerState.READY)
+        if action is not None:
+            action()
 
     
     def _move_to(
@@ -396,8 +479,6 @@ class Player(Sprite):
 
         self._elapsed_ms = 0
 
-
-        
 
     def _snap_to(
         self, 

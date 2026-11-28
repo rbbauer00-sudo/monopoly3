@@ -49,7 +49,6 @@ class Property:
             topleft=topleft
         )
 
-        
         self.landing_positions = (
             self._generate_landing_positons()
         )
@@ -77,6 +76,13 @@ class Property:
             if player.location_idx == self.index
         ]
 
+
+    def landing_action(self, player: Player) -> PlayerAction:
+        def action() -> None:
+            if player.rolled_doubles_count <= 0:
+                self.board.cycle_current_player()
+
+        return action
 
     def get_landing_position(
         self, 
