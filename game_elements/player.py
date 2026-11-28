@@ -34,8 +34,8 @@ class Player(Sprite):
             self._start_pos: Vector
             self._target_pos: Vector
             self._move_speed: float
-            self._duration: float
-            self._elapsed: float
+            self._duration_ms: float
+            self._elapsed_ms: float
 
             # State management
             self._state = PlayerState.READY
@@ -315,8 +315,8 @@ class Player(Sprite):
 
 
             case PlayerState.MOVING:
-                self._elapsed += dt_ms
-                t = min(self._elapsed / self._duration, 1.0)
+                self._elapsed_ms += dt_ms
+                t = min(self._elapsed_ms // self._duration_ms, 1000)
                 
                 self._pos = self._start_pos.lerp(
                     self._target_pos, t,
@@ -344,7 +344,7 @@ class Player(Sprite):
     def _move_to(
         self,
         destination: Point,
-        speed: float = 500,
+        speed: float = 500.0,
         *,
         next_action: PlayerAction | None = None,
     ) -> None:
@@ -384,11 +384,11 @@ class Player(Sprite):
         distance = self._start_pos.distance_to(
             self._target_pos
         )
-        self._duration = max(
-            1.0,
+        self._duration_ms = max(
+            1000,
             distance / speed * 1000    
         )
-        self._elapsed = 0.0
+        self._elapsed_ms = 0
 
 
         

@@ -48,11 +48,11 @@ class GameRNG:
 
     def reset(self, seed: SeedType):
         if seed is not None:
-            self.master_seed = seed
+            self._master_seed = seed
 
         for name, rng in self._streams.items():
             rng.seed(self._subseed(name))
-            
+
 
     def get_ai_stream(self, player_id: int) -> random.Random:
         """return a dedicated RNG for a computer player."""
