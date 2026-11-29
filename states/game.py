@@ -2,6 +2,8 @@ from utils import *
 from core import Application, ApplicationState
 from game_elements import Dice, Board
 
+#TODO: Replace immediate print() game narration 
+# with movement-synchronized message system
 
 class GameState(ApplicationState):
     def __init__(self, app: Application) -> None:

@@ -59,10 +59,10 @@ class Application:
                 self.states.update(dt_ms)
                 self.draw()
 
+            print(f"Thanks for playing {self.title}!!!")
 
 
         finally:
             self.states.clear()
             pg.quit()
-            print(f"Thanks for playing {self.title}!!!")
 

@@ -14,3 +14,11 @@ def cash_out(amt: int) -> list[int]:
             amt -= denomination
 
     return bills
+
+
+def comma_formatted_str_list(*names: str) -> str:
+    if not names:
+        return ""
+    if len(names) == 1:
+        return names[0]
+    return ", ".join(names[:-1]) + " and " + names[-1]

@@ -6,6 +6,11 @@ if TYPE_CHECKING:
 
 
 class Player(Sprite):
+    
+    #=============================
+    # SETUP
+    #=============================
+    
     def __init__(
             self, 
             board: Board,
@@ -18,13 +23,13 @@ class Player(Sprite):
     
             # Player Data
             self._name: str = ""
-            self._money: int = 0
             self._index: int = 0
-            self.debt: int = 0
+            self._money: int = 0
+            self.total_debt: int = 0
+            self._is_bankrupt: bool = False
             self.goojf_cards: list[Card] = []
             self.rolled_doubles_count: int = 0
             self.jail_release_attempts: int = 0
-            self._is_bankrupt: bool = False
     
             # Movement and position
             self._location_idx: int = 0
@@ -39,33 +44,16 @@ class Player(Sprite):
 
             # State management
             self._state = PlayerState.READY
-            self._next_action: PlayerAction | None = None
+            self._pending_action: PlayerAction | None = None
     
-            # Image
+            # pg.Sprite Requirements
             self.image = Surface((1,1), pg.SRCALPHA)
             self.rect = FRect(0,0,1,1)
 
 
-    def reset(self, name:str , index, color) -> None:
-        self._waypoints.clear()
-        self.set_state(PlayerState.READY)
-        self._money = STARTING_MONEY
-        self._name = name
-        self._index = index
-        self._color = color
-        prop = self.location
-        self._pos = prop.get_landing_position(
-            player=self,
-        )
-        self.image = self._render_image()
-        self.rect: FRect = self.image.get_frect(
-            midbottom=self._pos
-        )
-
-
     @property
-    def landing_slot(self) -> int | None:
-        return self._landing_slot
+    def index(self) -> int:
+        return self._index
 
 
     @property
@@ -74,8 +62,122 @@ class Player(Sprite):
 
 
     @property
-    def index(self) -> int:
-        return self._index
+    def name(self) -> str:
+        return self._name
+
+
+
+    #=============================
+    # STATE MANAGMENT
+    #=============================
+
+    @property
+    def state(self) -> PlayerState:
+        return self._state
+
+
+    def _set_state(
+        self,
+        *,
+        expected: PlayerState,
+        new_state: PlayerState,
+    ) -> None:
+        if self._state != expected:
+            raise RuntimeError(
+            f"Cannot enter {new_state.name} "
+            f"from {self._state.name}. "
+            f"Expected {expected.name}."
+            )
+
+        self._state = new_state
+        print(f"Player.state changed from {expected} to {new_state}.")
+
+
+    def _expect_states(self, *expected: PlayerState) -> None:
+        if self.state not in expected:
+            caller = sys._getframe(1).f_code.co_name
+            expected_names = " | ".join(s.name for s in expected)
+
+            raise RuntimeError(
+                f"{type(self).__name__}.{caller}(): "
+                f"Expected {expected_names}, "
+                f"found {self.state.name}."
+            )
+
+
+    def update(
+        self, 
+        dt_ms: int
+    ) -> None:
+
+        match self.state:
+
+            case PlayerState.READY:
+                return
+
+            case PlayerState.ROLLING:
+                if self.dice.state is DiceState.READY:
+                    print("Dice finished rolling.")
+                    self._set_state(
+                         expected=PlayerState.ROLLING,
+                         new_state=PlayerState.IDLE,
+                    )
+                    self._execute_pending_action()
+
+            case PlayerState.MOVING:
+                # Interpolate distance to target
+                self._elapsed_ms += dt_ms
+                t = min(
+                    self._elapsed_ms / self._duration_ms
+                    , 1.0,
+                )
+                
+                self._pos = self._start_pos.lerp(
+                    self._target_pos, t,
+                )
+
+                self.rect.midbottom = self._pos
+
+                if t >= 1.0:
+                    # Waypoint reached, assign new target
+                    # Retain MOVING state
+                    if self._waypoints:
+                        print("waypoint reached, assigning new target.")
+                        self._start_segment(
+                            self._waypoints.pop(),
+                            self._move_speed,
+                        )
+
+                    # Final destination reached
+                    # Release MOVING state
+                    else:
+                        print('final destination reached.')
+                        self._set_state(
+                            expected=PlayerState.MOVING,
+                            new_state=PlayerState.IDLE,
+                        )
+                        self._execute_pending_action()
+
+            case PlayerState.IDLE | _:
+                raise RuntimeError(
+                    "Unexpected player state for "
+                    f"{self}: {self._state}."
+                )
+
+
+
+    #=============================
+    # PLAYER MOVEMENT & LOCATION
+    #=============================
+
+    @property
+    def is_in_jail(self) -> bool:
+        return self.location_idx == 40
+
+
+    @property
+    def landing_slot(self) -> int | None:
+        return self._landing_slot
 
 
     @property
@@ -90,189 +192,13 @@ class Player(Sprite):
         ]
 
 
-    @property
-    def name(self) -> str:
-        return self._name
-
-
-    @property
-    def money(self) -> int:
-        return self._money
-
-
-    @property
-    def is_bankrupt(self) -> bool:
-        return self._is_bankrupt
-
-
-    @property
-    def is_in_jail(self) -> bool:
-        return self.location_idx == 40
-
-
-    @property
-    def state(self) -> PlayerState:
-        return self._state
-
-
-    def set_landing_slot(self, slot: int | None) -> None:
-        self._landing_slot = slot
-
-
-    def set_state(
-        self, 
-        state: PlayerState,
-        next_action: PlayerAction | None = None,
-    ) -> None:
-        
-        if not isinstance(state, PlayerState):
-            raise TypeError(
-                f"Unexpected status type: {type(state)}."
-            )
-        
-        self._state = state
-        self._next_action = next_action
-
-
-    def roll_for_turn(
-        self, 
-        force_val: int | None = None, 
-        force_doubles: bool = False,
-    ) -> None:
-        
-        if self.state is not PlayerState.READY:
-            raise NotReadyError(
-                f"Player.roll_for_turn() called while "
-                f"{self} is {self.state.value}."
-            ) 
-        
-        d1, d2 = self.dice.roll(
-            force_val=force_val, 
-            force_doubles=force_doubles,
-        )
-
-        roll_action = (
-            self._roll_for_jail_release 
-            if self.is_in_jail 
-            else self._roll_to_advance
-        )
-
-        roll_action(d1, d2)
-
-    def _roll_to_advance(
-            self, 
-            d1: int,
-            d2: int,
-        ) -> None:
-        
-        if self.is_in_jail:
-            raise RuntimeError(
-                "Player._roll_for_turn() called "
-                f"while {self} is in jail."
-            )
-
-        num_spaces = d1 + d2
-        print(f"{self} rolled {num_spaces}.")
-
-        if d1 == d2:
-            self.rolled_doubles_count += 1
-            print(f"DOUBLES!!! ({self.rolled_doubles_count})")
-        
-        else:
-            self.rolled_doubles_count = 0
-
-        if self.rolled_doubles_count >= 3:
-            self.go_to_jail()
-            return
-
-        def action() -> None:
-            self.advance(num_spaces)
-
-        self.set_state(
-            PlayerState.WAITING, 
-            next_action = action,
-        )
-
-
-    def _roll_for_jail_release(
-        self, 
-        d1: int, 
-        d2:int,
-    ) -> None:
-        
-        if not self.is_in_jail:
-            raise RuntimeError(
-                "Player._roll_for_jail_release() called "
-                f"while {self} is not in jail."
-            )
-
-        print(f"{self} rolled to get out of jail.")
-        num_spaces = d1 + d2
-        doubles = d1 == d2
-        
-        if doubles:
-            print("DOUBLES!!!")
-            self._release_from_jail()
-            self.advance(num_spaces)
-            return
-        
-        self.jail_release_attempts += 1
-        if self.jail_release_attempts >= 3:
-            #TODO: pay $50 or use GOOJF card.
-            pass
-
-
-    def _release_from_jail(self) -> None:
-        if not self.is_in_jail:
-            raise RuntimeError(
-                "Player.release_from_jail() called "
-                f"while {self} is not in jail."
-            )
-        self._location_idx = 10
-        self.jail_release_attempts = 0
-        print(f"{self} was released from jail.")
-
-
-    def go_to_jail(self) -> None:
-        
-        if self.is_in_jail:
-            raise RuntimeError(
-                "Player.go_to_jail() called while "
-                f"{self} is in jail."
-            )
-
-        if self.state is not PlayerState.READY:
-            raise RuntimeError(
-                "Player.go_to_jail() called while "
-                f"player is {self.state.value}."
-            )
-
-        jail = self.board.properties[40]
-        
-        destination = (
-            jail.get_landing_position(self)
-        )
-
-        self.rolled_doubles_count = 0
-        self._location_idx = 40
-
-        print(f"{self} was sent to jail!")
-        self._move_to(
-            destination=destination,
-            next_action=jail.landing_action(self)
-        )
-        
-
     def advance(
         self, 
         num_spaces: int,
     ) -> None:
-
-        if self.state is not PlayerState.READY:
-            raise NotReadyError(
-                "Player.advance() called while "
-                f"{self} is {self.state.value}."
-            )
+        print(f"advance({num_spaces}) called...")
+        """Expects PlayerState.IDLE"""
+        self._expect_states(PlayerState.IDLE)
 
         if self.is_in_jail:
             raise RuntimeError(
@@ -282,7 +208,7 @@ class Player(Sprite):
 
         if num_spaces == 0:
             raise ValueError(
-                f"Invalid num_spaces: 0"
+                f"num_spaces cannot be zero."
             )
         
         start_idx = self.location_idx 
@@ -291,12 +217,11 @@ class Player(Sprite):
         #TODO: Sync pass go call with player 
         # physically landing on/passing go
         if end_idx >= 40:
-            self.pass_go()
+            self._pass_go()
         
         end_idx %= 40
 
         prop = self.board.properties[end_idx]
-        action = prop.landing_action(player=self)
 
         # Advancing in the negative direction is direct
         if num_spaces < 0:
@@ -313,29 +238,301 @@ class Player(Sprite):
                 num_spaces=num_spaces,
             )
 
-        # Update location and waypoints
+        # Assign landing action
+        action = prop.landing_action(player=self)
+        self._set_pending_action(action)
+        
+        # Move player
         self._location_idx = end_idx
-        self._move_to(
-            destination=self._waypoints.pop(),
-            next_action=action,
-        )
+        destination = self._waypoints.pop()
+        self._move_to(destination)
 
         print(f"{self} moved {num_spaces} spaces to {prop}.")
+        """self._set_state(
+            expected=PlayerState.IDLE,
+            new_state=PlayerState.RESOLVING
+        )"""
+        print(f"advance({num_spaces}) ended.")
 
 
     def advance_to(
         self, 
         prop: Property,
     ) -> None:
-        
+        """Expects PlayerState.IDLE"""
         num_spaces = prop.index - self._location_idx
         num_spaces %= 40
         self.advance(num_spaces)
 
 
-    def pass_go(self):
+    def go_to_jail(self) -> None:
+        """Expects PlayerState.IDLE"""
+        self._expect_states(PlayerState.IDLE)
+        
+        if self.is_in_jail:
+            raise RuntimeError(
+                "Player.go_to_jail() called while "
+                f"{self} is in jail."
+            )
+
+        self._location_idx = 40
+
+        jail = self.board.properties[40]        
+
+        action = jail.landing_action(self)
+        self._set_pending_action(action)        
+        
+        destination = (
+            jail.get_landing_position(self)
+        )
+        self._move_to(destination)
+
+        print(f"{self} was sent to jail!")
+
+    
+    def _move_to(
+        self,
+        destination: Point,
+        speed: float = 500.0,
+    ) -> None:
+        print(f"_move_to({destination}) called...")
+        """Expects PlayerState.IDLE"""
+        if speed <= 0:
+            raise ValueError(
+                f"Invalid movement speed: {speed}. "
+                "Speed must be a positive integer."
+            )
+
+        self._move_speed = speed
+        
+        self._set_state(
+            expected=PlayerState.IDLE,
+            new_state=PlayerState.MOVING,
+        )
+        
+        self._start_segment(
+            destination=destination,
+            speed=speed,
+        )
+        print(f"_move_to({destination}) ended.")
+
+
+    def _start_segment(
+        self, 
+        destination: Point, 
+        speed: float
+    ) -> None:
+        print(f"start_segment({destination}) called...")
+        self._expect_states(PlayerState.MOVING)
+
+        self._start_pos = self._pos.copy()
+        self._target_pos = Vector(destination)
+
+        distance = self._start_pos.distance_to(
+            self._target_pos
+        )
+
+        self._duration_ms = max(
+            1.0,
+            distance / speed * 1000    
+        )
+
+        self._elapsed_ms = 0
+        print(f"_start_segment({destination}) ended.")
+
+
+            
+    #=============================
+    # PLAYER ACTIONS
+    #=============================
+
+    def _pass_go(self):
         print(f"{self} passed GO! Collect $200.")
         self.deposit(200)
+
+
+    def roll_for_turn(
+        self, 
+        force_val: int | None = None, 
+        force_doubles: bool = False,
+    ) -> None:
+        print(f"_roll_for_turn({force_val}, {force_doubles}) called...")
+        """Expects PlayerState.READY"""
+        self._set_state(
+            expected=PlayerState.READY,
+            new_state=PlayerState.ROLLING,
+        )
+        
+        d1, d2 = self.dice.roll(
+            force_val=force_val, 
+            force_doubles=force_doubles,
+        )
+
+        roll_function = (
+            self._roll_for_jail_release 
+            if self.is_in_jail 
+            else self._roll_to_advance
+        )
+
+        roll_function(d1, d2)
+        print(f"_roll_for_turn({force_val}, {force_doubles}) ended.")
+
+
+    def _roll_to_advance(
+            self, 
+            d1: int,
+            d2: int,
+        ) -> None:
+        print(f"_roll_to_advance({d1}, {d2}) called...")
+
+        self._expect_states(PlayerState.ROLLING)
+        
+        if self.is_in_jail:
+            raise RuntimeError(
+                "Player._roll_for_turn() called "
+                f"while {self} is in jail."
+            )
+
+        num_spaces = d1 + d2
+        print(f"{self} rolled {num_spaces}.")
+
+        if d1 == d2:
+            self.rolled_doubles_count += 1
+            print(
+                "DOUBLES!!! "
+                f"({self.rolled_doubles_count})"
+            )
+        
+        else:
+            self.rolled_doubles_count = 0
+
+        if self.rolled_doubles_count >= 3:
+            self.go_to_jail()
+            return
+
+        def advance_action() -> None:
+            self._set_state(
+                expected=PlayerState.RESOLVING,
+                new_state=PlayerState.IDLE
+            )
+            self.advance(num_spaces)
+
+        self._set_pending_action(advance_action)
+        print(f"_roll_to_advance({d1}, {d2}) ended...")
+
+
+    def _roll_for_jail_release(
+        self, 
+        d1: int, 
+        d2:int,
+    ) -> None:
+
+        self._expect_states(PlayerState.ROLLING)
+
+        if not self.is_in_jail:
+            raise RuntimeError(
+                "Player._roll_for_jail_release() called "
+                f"while {self} is not in jail."
+            )
+
+        released = False
+
+        print(f"{self} rolled to get out of jail.")
+        num_spaces = d1 + d2
+        doubles = d1 == d2
+        
+        if doubles:
+            print("DOUBLES!!!")
+            released = True
+
+        else:        
+            self.jail_release_attempts += 1
+
+        if not released and self.jail_release_attempts >= 3:
+            #TODO: option to use GOOJF card.
+            #TODO: self.pay_debt(50)
+            released = True
+            pass
+
+            print(f"{self} remains in jail.")
+            def jail_release_action() -> None:
+                self.board.cycle_current_player()
+
+
+        else:
+            def jail_release_action() -> None:
+                self._release_from_jail()
+                self.advance(num_spaces)
+
+        
+        self._set_pending_action(
+            jail_release_action
+        )
+        
+        
+        
+
+
+    def _release_from_jail(self) -> None:
+        """Expects PlayerState.IDLE"""
+        self._expect_states(PlayerState.IDLE)
+        if not self.is_in_jail:
+            raise RuntimeError(
+                "Player.release_from_jail() called "
+                f"while {self} is not in jail."
+            )
+        self._location_idx = 10
+        self.jail_release_attempts = 0
+        print(f"{self} was released from jail.")
+
+
+    def _set_pending_action(
+        self,
+        action: PlayerAction,
+    ) -> None:
+        if self._pending_action is not None:
+            raise RuntimeError(
+                "A pending action already exists: "
+                f"{self._pending_action}"
+            )
+        self._pending_action = action
+
+
+    def _execute_pending_action(self) -> None:
+        name = None if self._pending_action is None else self._pending_action.__name__
+        print(f"_execute_pending_action({name}) called...")
+
+        self._set_state(
+            expected=PlayerState.IDLE,
+            new_state=PlayerState.RESOLVING
+        )
+        action = self._pending_action
+
+        if action is None:
+            raise RuntimeError(
+                "No existing pending action to execute."
+            )
+
+        self._pending_action = None
+        action()
+        self._expect_states(PlayerState.IDLE)
+        print(f"_execute_pending_action({name}) ended.")
+
+
+
+    
+    #=============================
+    # PLAYER FINANCES
+    #=============================
+
+    @property
+    def money(self) -> int:
+        return self._money
+
+
+    @property
+    def is_bankrupt(self) -> bool:
+        return self._is_bankrupt
 
 
     def deposit(
@@ -379,114 +576,91 @@ class Player(Sprite):
         )
 
 
-    def update(
+    def pay_debt(
         self, 
-        dt_ms: int
+        debt: int, 
+        *creditors: Player
     ) -> None:
+        num_creditors = len(creditors)
 
-        match self.state:
-
-            case PlayerState.READY:
-                return
-
-            case PlayerState.WAITING:
-                if self.dice.state is DiceState.READY:
-                    self._finish_action()
-
-            case PlayerState.MOVING:
-                self._elapsed_ms += dt_ms
-                t = min(self._elapsed_ms / self._duration_ms, 1.0)
-                
-                self._pos = self._start_pos.lerp(
-                    self._target_pos, t,
-                )
-
-                self.rect.midbottom = self._pos
-
-                if t >= 1.0:
-                    if self._waypoints:
-                        self._start_segment(
-                            self._waypoints.pop(),
-                            self._move_speed,
-                        )
-
-                    else:
-                        self._finish_action()
-
-            case _:
-                raise RuntimeError(
-                    "Unexpected player state for "
-                    f"{self}: {self._state}."
-                )
-
-            
-    def _finish_action(self) -> None:
-        action = self._next_action
-        self.set_state(PlayerState.READY)
-        if action is not None:
-            action()
-
-    
-    def _move_to(
-        self,
-        destination: Point,
-        speed: float = 500.0,
-        *,
-        next_action: PlayerAction | None = None,
-    ) -> None:
-        
-        if self.state is not PlayerState.READY:
-            raise NotReadyError(
-                f"Movement initiated while {self} "
-                f"is {self._state.value}."
+        if self.total_debt != 0:
+            raise RuntimeError(
+                "Player already has outstanding debt "
+                f"of ${self.total_debt}."
             )
 
-        if speed <= 0:
+        if debt <=0:
             raise ValueError(
-                f"Invalid movement speed: {speed}. "
-                "Speed must be a positive integer."
+                "Debt cannot be negative"
             )
 
-        self._move_speed = speed
+        if any(creditor is self for creditor in creditors):
+            raise ValueError(
+                "Player cannot owe himself."
+            )
+
+        if len(set(creditors)) != num_creditors:
+            raise ValueError(
+                "Duplicate creditors are not allowed."
+            )
+
+        if debt == 0: 
+            return
         
-        self.set_state(
-            state=PlayerState.MOVING, 
-            next_action=next_action,
-        )
+        names = (
+            "the Bank" if not creditors
+            else comma_formatted_str_list(
+                *(creditor.name 
+                for creditor in creditors)
+            ))
         
-        self._start_segment(
-            destination=destination,
-            speed=speed,
-        )
+        self.total_debt = debt * max(1, num_creditors)
+        
+        each = " each" if num_creditors > 1 else ""
+        print(f"{self} owes ${debt}{each} to {names}.")
+        
+        if self.total_debt <= self.money:
+            self.withdraw(self.total_debt)
+
+            for creditor in creditors:
+                creditor.deposit(debt)
+            
+            self.total_debt = 0
+
+            print(f"{self} paid ${debt}{each} to {names}.")
+
+        #TODO: Open debt resolution popup
+    
 
 
-    def _start_segment(
+    #=============================
+    # UTILITY
+    #=============================
+    
+    def reset(
         self, 
-        destination: Point, 
-        speed: float
+        name:str,
+        index, 
+        color,
     ) -> None:
-        self._start_pos = self._pos.copy()
-        self._target_pos = Vector(destination)
-
-        distance = self._start_pos.distance_to(
-            self._target_pos
+        self._waypoints.clear()
+        self._state = PlayerState.READY
+        self._money = STARTING_MONEY
+        self._name = name
+        self._index = index
+        self._color = color
+        prop = self.location
+        self._pos = prop.get_landing_position(
+            player=self,
+        )
+        self.image = self._render_image()
+        self.rect: FRect = self.image.get_frect(
+            midbottom=self._pos
         )
 
-        self._duration_ms = max(
-            1.0,
-            distance / speed * 1000    
-        )
 
-        self._elapsed_ms = 0
-
-
-    def _snap_to(
-        self, 
-        destination: Point, 
-        ) -> None:
-        
-        self._pos = Vector(destination)
-        self.rect.midbottom = self._pos
+    def set_landing_slot(self, slot: int | None) -> None:
+        self._landing_slot = slot
 
 
     def _generate_waypoints(
@@ -533,15 +707,11 @@ class Player(Sprite):
             flags=pg.SRCALPHA,
         )
         idx = len(self._board.players)
+        
         color = (
-            "#FF6B6B",
-            "#FFA94D",
-            "#FFE066",
-            "#69DB7C",
-            "#66D9E8",
-            "#74A9FF",
-            "#B197FC",
-            "#F783D0",
+            "#FF6B6B", "#FFA94D", "#FFE066", 
+            "#69DB7C", "#66D9E8", "#74A9FF",
+            "#B197FC", "#F783D0",
         )[idx]
         
         image.fill(color=color)

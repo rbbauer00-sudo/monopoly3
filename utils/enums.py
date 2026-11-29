@@ -26,10 +26,12 @@ class DiceState(Enum):
 
 
 class PlayerState(Enum):
-    READY = "waiting for player input"
-    WAITING = "waiting on dice"
-    MOVING = "moving"
-    RESOLVING = "resolving landing action"
+    READY = "available for player input"
+    IDLE = "available for new action, but not player input"
+    ROLLING = "waiting on dice to roll"
+    MOVING = "moving around the board"
+    WAITING = "waiting for a specific player decision"
+    RESOLVING = "resolving landing action, card, or other event"
 
     
 class PropertyType(Enum):

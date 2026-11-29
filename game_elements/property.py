@@ -78,11 +78,27 @@ class Property:
 
 
     def landing_action(self, player: Player) -> PlayerAction:
-        def action() -> None:
-            if player.rolled_doubles_count <= 0:
+        #TODO: build specific landing actions based on PropertyType
+        match self._property_type:
+            case PropertyType.JAIL:
+                if self.index == 40:
+                    return self.dummy_jail_action(player)
+                return self.dummy_action(player)
+
+            case _:
+                return self.dummy_action(player)
+
+    def dummy_jail_action(self, player: Player) -> PlayerAction:
+        def dummy_jail_action() -> None:...
+        return dummy_jail_action
+
+
+    def dummy_action(self, player: Player) -> PlayerAction:
+        def dummy_landing_action() -> None:
+            if player.rolled_doubles_count < 1:
                 self.board.cycle_current_player()
 
-        return action
+        return dummy_landing_action
 
     def get_landing_position(
         self, 
@@ -115,6 +131,7 @@ class Property:
             slot = random.choice(available)
 
         player.set_landing_slot(slot)
+    
 
         return (
             Vector(self.landing_positions[slot]) 
