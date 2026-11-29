@@ -7,8 +7,6 @@ from .constants import RNG_SEED
 __all__ = ["GameRNG", "SeedType", "random"]
 
 
-
-
 class GameRNG:
     def __init__(
         self,

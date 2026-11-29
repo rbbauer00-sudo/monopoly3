@@ -1,4 +1,5 @@
 from utils import *
+logger = logging.getLogger(__name__)
 if TYPE_CHECKING:
         from .board import Board
         from .property import Property
@@ -19,6 +20,7 @@ class Player(Sprite):
             
             super().__init__(player_grp)
             self._board = board
+            self.messages = board.messages
             self.dice = board.game.dice
     
             # Player Data
@@ -90,7 +92,12 @@ class Player(Sprite):
             )
 
         self._state = new_state
-        print(f"Player.state changed from {expected} to {new_state}.")
+        
+        logger.debug(
+            "Player.state changed from %s to %s.", 
+            expected, 
+            new_state
+        )
 
 
     def _expect_states(self, *expected: PlayerState) -> None:
@@ -117,7 +124,7 @@ class Player(Sprite):
 
             case PlayerState.ROLLING:
                 if self.dice.state is DiceState.READY:
-                    print("Dice finished rolling.")
+                    logger.debug("Player.update() transition: ROLLING -> IDLE")
                     self._set_state(
                          expected=PlayerState.ROLLING,
                          new_state=PlayerState.IDLE,
@@ -139,10 +146,15 @@ class Player(Sprite):
                 self.rect.midbottom = self._pos
 
                 if t >= 1.0:
+                    logger.debug("Player.update() transition: MOVING ->")
                     # Waypoint reached, assign new target
                     # Retain MOVING state
                     if self._waypoints:
-                        print("waypoint reached, assigning new target.")
+                        logger.debug(
+                            "Player.update() transition: MOVING -> "
+                            "waypoint reached, assigning new target."
+                        )
+                        
                         self._start_segment(
                             self._waypoints.pop(),
                             self._move_speed,
@@ -151,7 +163,10 @@ class Player(Sprite):
                     # Final destination reached
                     # Release MOVING state
                     else:
-                        print('final destination reached.')
+                        logger.debug(
+                            "Player.update() transition: MOVING -> "
+                            "final destination reached.")
+             
                         self._set_state(
                             expected=PlayerState.MOVING,
                             new_state=PlayerState.IDLE,
@@ -196,7 +211,7 @@ class Player(Sprite):
         self, 
         num_spaces: int,
     ) -> None:
-        print(f"advance({num_spaces}) called...")
+        logger.debug("advance(%s) called...", num_spaces)
         """Expects PlayerState.IDLE"""
         self._expect_states(PlayerState.IDLE)
 
@@ -247,12 +262,12 @@ class Player(Sprite):
         destination = self._waypoints.pop()
         self._move_to(destination)
 
-        print(f"{self} moved {num_spaces} spaces to {prop}.")
-        """self._set_state(
-            expected=PlayerState.IDLE,
-            new_state=PlayerState.RESOLVING
-        )"""
-        print(f"advance({num_spaces}) ended.")
+        self.messages.post(
+            f"{self} moved {num_spaces} spaces to {prop}.",
+            category=MessageType.MOVEMENT,
+        )
+        
+        logger.debug("advance(%s) ended.", num_spaces)
 
 
     def advance_to(
@@ -287,7 +302,10 @@ class Player(Sprite):
         )
         self._move_to(destination)
 
-        print(f"{self} was sent to jail!")
+        self.messages.post(
+            f"{self} was sent to jail!",
+            category=MessageType.JAIL,
+        )
 
     
     def _move_to(
@@ -295,7 +313,7 @@ class Player(Sprite):
         destination: Point,
         speed: float = 500.0,
     ) -> None:
-        print(f"_move_to({destination}) called...")
+        logger.debug("_move_to(%s) called...",destination)
         """Expects PlayerState.IDLE"""
         if speed <= 0:
             raise ValueError(
@@ -314,7 +332,7 @@ class Player(Sprite):
             destination=destination,
             speed=speed,
         )
-        print(f"_move_to({destination}) ended.")
+        logger.debug("_move_to(%s) ended.", destination)
 
 
     def _start_segment(
@@ -322,7 +340,7 @@ class Player(Sprite):
         destination: Point, 
         speed: float
     ) -> None:
-        print(f"start_segment({destination}) called...")
+        logger.debug("start_segment(%s) called...", destination)
         self._expect_states(PlayerState.MOVING)
 
         self._start_pos = self._pos.copy()
@@ -338,7 +356,7 @@ class Player(Sprite):
         )
 
         self._elapsed_ms = 0
-        print(f"_start_segment({destination}) ended.")
+        logger.debug("_start_segment(%s) ended.", destination)
 
 
             
@@ -347,7 +365,12 @@ class Player(Sprite):
     #=============================
 
     def _pass_go(self):
-        print(f"{self} passed GO! Collect $200.")
+
+        self.messages.post(
+            f"{self} passed GO! Collect $200.",
+            category=MessageType.TRANSACTION,
+        )
+
         self.deposit(200)
 
 
@@ -356,7 +379,13 @@ class Player(Sprite):
         force_val: int | None = None, 
         force_doubles: bool = False,
     ) -> None:
-        print(f"_roll_for_turn({force_val}, {force_doubles}) called...")
+        logger.debug(
+            "_roll_for_turn(force_val=%s, "
+            "force_doubles=%s) called...", 
+            force_val, 
+            force_doubles,
+        )
+
         """Expects PlayerState.READY"""
         self._set_state(
             expected=PlayerState.READY,
@@ -375,7 +404,13 @@ class Player(Sprite):
         )
 
         roll_function(d1, d2)
-        print(f"_roll_for_turn({force_val}, {force_doubles}) ended.")
+        
+        logger.debug(
+            "_roll_for_turn(force_val=%s, "
+            "force_doubles=%s) ended.",
+            force_val,
+            force_doubles,
+        )
 
 
     def _roll_to_advance(
@@ -383,7 +418,7 @@ class Player(Sprite):
             d1: int,
             d2: int,
         ) -> None:
-        print(f"_roll_to_advance({d1}, {d2}) called...")
+        logger.debug("_roll_to_advance(%s, %s) called...", d1, d2)
 
         self._expect_states(PlayerState.ROLLING)
         
@@ -394,13 +429,19 @@ class Player(Sprite):
             )
 
         num_spaces = d1 + d2
-        print(f"{self} rolled {num_spaces}.")
+
+        self.messages.post(
+            f"{self} rolled {num_spaces}.",
+            category=MessageType.TURN,
+        )
 
         if d1 == d2:
             self.rolled_doubles_count += 1
-            print(
+
+            self.messages.post(
                 "DOUBLES!!! "
-                f"({self.rolled_doubles_count})"
+                f"({self.rolled_doubles_count})",
+                category=MessageType.TURN
             )
         
         else:
@@ -411,14 +452,10 @@ class Player(Sprite):
             return
 
         def advance_action() -> None:
-            self._set_state(
-                expected=PlayerState.RESOLVING,
-                new_state=PlayerState.IDLE
-            )
             self.advance(num_spaces)
 
         self._set_pending_action(advance_action)
-        print(f"_roll_to_advance({d1}, {d2}) ended...")
+        logger.debug("_roll_to_advance(%s, %s) ended...", d1, d2)
 
 
     def _roll_for_jail_release(
@@ -437,12 +474,21 @@ class Player(Sprite):
 
         released = False
 
-        print(f"{self} rolled to get out of jail.")
+        self.messages.post(
+            f"{self} rolled to get out of jail.",
+            category=MessageType.TURN,
+        )
+
         num_spaces = d1 + d2
         doubles = d1 == d2
         
         if doubles:
-            print("DOUBLES!!!")
+
+            self.messages.post(
+                "DOUBLES!!!",
+                category=MessageType.TURN,
+            )
+
             released = True
 
         else:        
@@ -454,7 +500,11 @@ class Player(Sprite):
             released = True
             pass
 
-            print(f"{self} remains in jail.")
+            self.messages.post(
+                f"{self} remains in jail.",
+                category=MessageType.TURN,
+            )
+
             def jail_release_action() -> None:
                 self.board.cycle_current_player()
 
@@ -483,7 +533,11 @@ class Player(Sprite):
             )
         self._location_idx = 10
         self.jail_release_attempts = 0
-        print(f"{self} was released from jail.")
+        
+        self.messages.post(
+            f"{self} was released from jail.",
+            category=MessageType.TURN,
+        )
 
 
     def _set_pending_action(
@@ -500,12 +554,10 @@ class Player(Sprite):
 
     def _execute_pending_action(self) -> None:
         name = None if self._pending_action is None else self._pending_action.__name__
-        print(f"_execute_pending_action({name}) called...")
+        logger.debug("_execute_pending_action(%s) called...", name)
 
-        self._set_state(
-            expected=PlayerState.IDLE,
-            new_state=PlayerState.RESOLVING
-        )
+        self._expect_states(PlayerState.IDLE)
+        
         action = self._pending_action
 
         if action is None:
@@ -515,8 +567,26 @@ class Player(Sprite):
 
         self._pending_action = None
         action()
-        self._expect_states(PlayerState.IDLE)
-        print(f"_execute_pending_action({name}) ended.")
+
+        match self.state:
+            case PlayerState.IDLE:
+                if self._pending_action is not None:
+                    raise RuntimeError(
+                        "Unprocessed pending action."
+                    )
+
+                self._set_state(
+                    expected=PlayerState.IDLE,
+                    new_state=PlayerState.READY,
+                )
+
+            case PlayerState.MOVING:
+                if self._pending_action is None:
+                    raise RuntimeError(
+                        "Movement initiated without a landing action."
+                    )
+                
+        logger.debug("_execute_pending_action(%s) ended.", name)
 
 
 
@@ -547,9 +617,10 @@ class Player(Sprite):
         
         self._money += amt
 
-        print(
+        self.messages.post(
             f"{self} collected ${amt} and "
-            f"now has ${self.money}."
+            f"now has ${self.money}.",
+            category=MessageType.TRANSACTION,
         )
 
 
@@ -570,9 +641,11 @@ class Player(Sprite):
             )
         
         self._money -= amt
-        print(
+
+        self.messages.post(
             f"{self} withdrew ${amt} and "
-            f"now has ${self.money}."
+            f"now has ${self.money}.",
+            MessageType.TRANSACTION,
         )
 
 
@@ -617,7 +690,11 @@ class Player(Sprite):
         self.total_debt = debt * max(1, num_creditors)
         
         each = " each" if num_creditors > 1 else ""
-        print(f"{self} owes ${debt}{each} to {names}.")
+        
+        self.messages.post(
+            f"{self} owes ${debt}{each} to {names}.",
+            category=MessageType.TRANSACTION,
+        )
         
         if self.total_debt <= self.money:
             self.withdraw(self.total_debt)
@@ -627,7 +704,10 @@ class Player(Sprite):
             
             self.total_debt = 0
 
-            print(f"{self} paid ${debt}{each} to {names}.")
+            self.messages.post(
+                f"{self} paid ${debt}{each} to {names}.",
+                category=MessageType.TRANSACTION,
+            )
 
         #TODO: Open debt resolution popup
     

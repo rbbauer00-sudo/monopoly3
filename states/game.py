@@ -2,8 +2,6 @@ from utils import *
 from core import Application, ApplicationState
 from game_elements import Dice, Board
 
-#TODO: Replace immediate print() game narration 
-# with movement-synchronized message system
 
 class GameState(ApplicationState):
     def __init__(self, app: Application) -> None:
@@ -16,6 +14,7 @@ class GameState(ApplicationState):
             game=self,
             rng = self.app.rng.init_rng
         )
+        self.messages = self.board.messages
         
         self.dice = Dice(
             rng=self.app.rng.dice_rng,
@@ -33,7 +32,10 @@ class GameState(ApplicationState):
             *([None] * 6)
         )
 
-        print(f"{self.board.current_player} goes first.")
+        self.messages.post(
+            f"{self.board.current_player} goes first.",
+            category=MessageType.TURN
+        )
 
 
     def pause_game(self) -> None:

@@ -1,4 +1,4 @@
-from enum import Enum
+from enum import Enum, auto
 
 
 class ColorGroup(Enum):
@@ -30,8 +30,7 @@ class PlayerState(Enum):
     IDLE = "available for new action, but not player input"
     ROLLING = "waiting on dice to roll"
     MOVING = "moving around the board"
-    WAITING = "waiting for a specific player decision"
-    RESOLVING = "resolving landing action, card, or other event"
+    WAITING = "waiting for player decision"
 
     
 class PropertyType(Enum):
@@ -44,3 +43,13 @@ class PropertyType(Enum):
     JAIL = "Jail"
     FREE_SPACE = "Free Space"
 
+
+class MessageType(Enum):
+    GENERAL = auto()
+    TURN = auto()
+    MOVEMENT = auto()
+    TRANSACTION = auto()
+    PROPERTY = auto()
+    CARD = auto()
+    JAIL = auto()
+    BANKRUPTCY = auto()

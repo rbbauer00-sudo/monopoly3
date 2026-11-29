@@ -1,4 +1,5 @@
 from utils import *
+logger = logging.getLogger(__name__)
 if TYPE_CHECKING:
       from .board import Board
       from .player import Player

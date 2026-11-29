@@ -1,4 +1,7 @@
 from utils import *
+from core import MessageSystem
+logger = logging.getLogger(__name__)
+
 from .property import Property
 from .player import Player
 
@@ -15,6 +18,7 @@ class Board(Sprite):
 
         self.game = game
         self.rng = rng
+        self.messages = MessageSystem()
         
         self.players: list[Player] = []
         self.offset = Vector(BOARD_OFFSET)
@@ -110,7 +114,12 @@ class Board(Sprite):
 
             if not player.is_bankrupt:
                 self.current_player = player
-                print(f"It is {self.current_player}'s turn.")
+                
+                self.messages.post(
+                    f"It is {self.current_player}'s turn.", 
+                    category=MessageType.TURN
+                )
+                
                 return player
 
         raise RuntimeError(
