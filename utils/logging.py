@@ -1,4 +1,6 @@
 import logging
+import sys
+from types import TracebackType
 
 __all__ = ["logging", "configure_logging"]
 
@@ -30,6 +32,26 @@ class ColorFormatter(logging.Formatter):
         return f"{color}{message}{self.RESET}"
 
 
+def log_uncaught_exception(
+        exc_type: type[BaseException],
+        exc_value: BaseException,
+        exc_traceback: TracebackType | None,
+) -> None:
+
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(
+            exc_type,
+            exc_value,
+            exc_traceback,
+        )
+        return
+
+    logging.getLogger("exception").critical(
+        "Unhandled exception",
+        exc_info=(exc_type, exc_value, exc_traceback),
+    )
+
+
 def configure_logging(
     *,
     console_level: int = logging.INFO,
@@ -58,7 +80,7 @@ def configure_logging(
     file_handler.setFormatter(
         logging.Formatter(
             fmt = (
-                "%(asctime)s.%(msecs)03d "
+                #"%(asctime)s.%(msecs)03d "
                 "[%(levelname)-8s] "
                 "%(name)s.%(funcName)s:%(lineno)d | "
                 "%(message)s"
@@ -74,3 +96,5 @@ def configure_logging(
         ],
         force=True,
     )       
+
+    sys.excepthook = log_uncaught_exception
