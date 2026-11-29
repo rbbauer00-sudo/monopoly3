@@ -4,7 +4,7 @@ from .type_checking import SeedType
 
 from .constants import RNG_SEED
 
-__all__ = ["GameRNG", "SeedType", "random"]
+__all__ = ["GameRNG", "random"]
 
 
 class GameRNG:

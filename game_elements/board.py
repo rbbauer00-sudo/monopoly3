@@ -1,9 +1,11 @@
 from utils import *
 from core import MessageSystem
+from data import PROPERTY_DATA
 logger = logging.getLogger(__name__)
 
 from .property import Property
 from .player import Player
+
 
 if TYPE_CHECKING:
     from states import GameState

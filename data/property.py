@@ -1,4 +1,6 @@
-from .enums import ColorGroup, PropertyType
+from utils import ColorGroup, PropertyType
+
+__all__ = ["PROPERTY_DATA"]
 
 HOUSE_PRICES = {
 

@@ -1,5 +1,6 @@
 from utils import *
-logger = logging.getLogger(__name__)
+
+logger = logging.getLogger('narration')
 
 
 @dataclass(frozen=True)

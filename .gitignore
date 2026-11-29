@@ -30,3 +30,6 @@ passwords.py
 
 # Temp
 temp*
+
+# Logs
+*.log
